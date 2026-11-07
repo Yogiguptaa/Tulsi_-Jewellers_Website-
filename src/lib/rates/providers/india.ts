@@ -54,6 +54,11 @@ const referenceCache = globalThis as typeof globalThis & {
  * worse than showing it with its date.
  */
 async function spotConverted24k(): Promise<number | null> {
+  // Never touch the network while the site is being built. A prerender must not
+  // depend on a third-party feed being reachable — that is what turned a blocked
+  // build container into a "fetch failed" that failed the whole deployment.
+  if (process.env.NEXT_PHASE === "phase-production-build") return null;
+
   const cached = referenceCache.__tulsiIndiaReference;
   if (cached && Date.now() - cached.at < REFERENCE_TTL_MS) return cached.value;
 

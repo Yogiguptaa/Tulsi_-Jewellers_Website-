@@ -65,8 +65,14 @@ jobs:
           echo "configured=true" >> "$GITHUB_OUTPUT"
           echo "Calling ${SITE_URL%/}/api/cron/fetch-rates"
 
+      # A rate refresh is a convenience, never a release gate: the site serves
+      # its last verified rate with its own timestamp while this is red. The
+      # status and body are still printed and annotated below, but a failure
+      # here must not fail the repository's checks or block a deployment.
       - name: Trigger the rate job
+        id: fetch
         if: steps.secret.outputs.configured == 'true'
+        continue-on-error: true
         run: |
           set -uo pipefail
           url="${SITE_URL%/}/api/cron/fetch-rates"
@@ -119,3 +125,9 @@ jobs:
               exit 1
               ;;
           esac
+
+      - name: Record the outcome
+        if: always() && steps.secret.outputs.configured == 'true'
+        run: |
+          echo "Rate refresh outcome: ${{ steps.fetch.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "This workflow never blocks a deployment. The storefront keeps showing the last verified rate with its date until a new one is stored." >> "$GITHUB_STEP_SUMMARY"

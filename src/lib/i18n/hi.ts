@@ -279,6 +279,14 @@ export const hi: Dictionary = {
   "bangles.footnote":
     "लोकप्रिय डिज़ाइन। काउंटर पर क्या है यह अक्सर बदलता है: नवीनतम देखने के लिए हमें संदेश करें। हर तस्वीर का श्रेय image-credits पेज पर दर्ज है।",
 
+  /* Craftsmanship */
+  "craft.kicker": "कार्यशाला",
+  "craft.title": "बारीक कारीगरी की कला",
+  "craft.subtitle": "बारीक गहनों के पीछे का हुनर, सटीकता और परंपरा।",
+  "craft.creditsLabel": "इन तस्वीरों का स्रोत और लाइसेंस",
+  "craft.ask": "कस्टम गहने के बारे में पूछें",
+  "craft.designs": "लोकप्रिय डिज़ाइन देखें",
+
   "rates.title": "सोना और चांदी भाव",
   "rates.kicker": "आज का सोना-चांदी भाव",
   "rates.subtitle":
@@ -306,6 +314,7 @@ export const hi: Dictionary = {
   "rates.noData":
     "आज का भाव अपडेट हो रहा है। कृपया आज का भाव जानने के लिए कॉल या व्हाट्सएप करें।",
   "rates.staleConfirm": "कृपया आज का भाव दुकान पर पुष्टि करें।",
+  "rates.updating": "अपडेट हो रहा है",
   "rates.notConfiguredNote":
     "अगर आज का भाव पेज पर नहीं है, तो हमें कॉल या व्हाट्सएप करें — हम मौजूदा भाव बता देंगे।",
   "rates.noValue": "—",

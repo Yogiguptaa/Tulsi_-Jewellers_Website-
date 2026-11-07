@@ -285,6 +285,14 @@ export const en = {
   "bangles.footnote":
     "Popular designs. What is on the counter changes often: message us to see the latest. Every photograph is credited on the image-credits page.",
 
+  /* Craftsmanship */
+  "craft.kicker": "The workshop",
+  "craft.title": "The Art of Fine Craftsmanship",
+  "craft.subtitle": "The skill, precision and tradition behind fine jewellery.",
+  "craft.creditsLabel": "Source and licence for these photographs",
+  "craft.ask": "Ask about a custom piece",
+  "craft.designs": "See popular designs",
+
   "rates.title": "Gold & Silver Rates",
   "rates.kicker": "Gold & silver today",
   "rates.subtitle":
@@ -312,6 +320,7 @@ export const en = {
   "rates.noData":
     "Today's rate is being updated. Please call or WhatsApp us for the current rate.",
   "rates.staleConfirm": "Please confirm today's rate at the store.",
+  "rates.updating": "Updating",
   "rates.notConfiguredNote":
     "If today's rate is not on the page, call or WhatsApp us and we will tell you the current rate.",
   "rates.noValue": "—",

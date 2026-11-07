@@ -7,6 +7,7 @@ import { GUIDES } from "@/lib/content/guides";
 import { imageAlt, imageFor } from "@/lib/catalogue/images";
 import type { DesignStyle } from "@/lib/designs";
 import Photo from "@/components/catalogue/Photo";
+import JewelleryGallery from "@/components/media/JewelleryGallery";
 import PageHero from "@/components/ui/PageHero";
 import { buttonClasses } from "@/components/ui/Button";
 import { useLanguage } from "@/components/providers/LanguageProvider";
@@ -154,20 +155,11 @@ export function DesignDetailView({
       <section className="container-page grid gap-10 py-12 sm:py-16 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-4">
           {design.images.length > 0 ? (
-            <ul className="grid grid-cols-2 gap-3">
-              {design.images.map((key) => (
-                <li key={key} className="overflow-hidden border border-gold/25 bg-champagne/20">
-                  <span className="relative block aspect-[4/5]">
-                    <Photo
-                      image={imageFor(key)}
-                      alt={pick(imageAlt(key, design.name), lang)}
-                      sizes="(min-width: 1024px) 28vw, 45vw"
-                      className="h-full w-full object-cover"
-                    />
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <JewelleryGallery
+              items={design.images.map((key) => ({ key }))}
+              columns={2}
+              sizes="(min-width: 1024px) 28vw, 45vw"
+            />
           ) : (
             <div className="border border-gold/25 bg-ivory p-6">
               <p className="text-sm leading-relaxed text-charcoal/80">

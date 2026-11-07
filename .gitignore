@@ -81,3 +81,7 @@ next-env.d.ts
 # Local agent artefacts (never deployed, never committed)
 .cloud-attachments/
 .next-start.pid
+.devserver.log
+.devserver.pid
+.prodserver.log
+.prodserver.pid

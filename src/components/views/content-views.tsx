@@ -15,6 +15,7 @@ import {
   CONTACT,
   DELIVERY,
   FOOTER_POLICY_LINKS,
+  directionsHref,
   ROUTES,
   SCHEME,
   SITE,
@@ -162,7 +163,7 @@ export function AboutView() {
             <p className="text-sm text-charcoal/85">{pick(CONTACT.address, lang)}</p>
             <p className="text-sm text-charcoal/85">{pick(CONTACT.hours, lang)}</p>
             <a
-              href={CONTACT.googleMapsLink}
+              href={directionsHref()}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-sm text-maroon hover:underline"

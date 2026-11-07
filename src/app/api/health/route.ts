@@ -4,9 +4,11 @@
  * It answers three questions a jeweller's site actually has: are today's rates
  * there, is the site able to store anything, and are there festival dates ahead.
  * No credentials, no stack traces, no provider URLs — only states a browser could
- * print. `down` (HTTP 503) means the rate board has no value at all, which is the
- * one condition worth waking someone for; a missing database is `degraded`, not an
- * outage, because the site still serves every page.
+ * print. `down` (HTTP 503) is reserved for a broken configuration, because that
+ * is the one condition that needs a human. An empty rate board is `degraded`:
+ * the storefront serves every page and says "call for today's rate", which is an
+ * expected state on a fresh deployment, not an outage. Reporting it as 503 used
+ * to turn a preview with no stored rate into a red uptime check.
  */
 
 import { NextResponse } from "next/server";
@@ -44,12 +46,18 @@ export async function GET() {
     scheduledJob: isCronConfigured() ? "ok" : ("not_configured" as const),
     festivals:
       nextFestivalDays === null ? 400 : nextFestivalDays <= 120 ? "ok" : ("dates_expiring" as const),
-    media: MEDIA_ASSETS.length > 0 ? "ok" : ("missing" as const),
+    media: {
+      state: MEDIA_ASSETS.length > 0 ? ("ok" as const) : ("missing" as const),
+      assets: MEDIA_ASSETS.length,
+    },
     config: env.ok ? "ok" : "warning",
   } as const;
 
-  const status: "ok" | "degraded" | "down" =
-    ratesState === "unavailable" ? "down" : env.ok && ratesState === "ok" ? "ok" : "degraded";
+  const status: "ok" | "degraded" | "down" = !env.ok
+    ? "down"
+    : ratesState === "ok"
+      ? "ok"
+      : "degraded";
 
   return NextResponse.json(
     {

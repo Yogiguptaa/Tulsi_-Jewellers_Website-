@@ -134,7 +134,9 @@ export const CONTACT = {
    * NEXT_PUBLIC_GOOGLE_MAPS_EMBED_URL to control the map itself. Without it the
    * map falls back to a keyless address search, so nothing breaks.
    */
-  mapsLink: (process.env.NEXT_PUBLIC_GOOGLE_MAPS_URL ?? "").trim(),
+  mapsLink:
+    (process.env.NEXT_PUBLIC_GOOGLE_MAPS_URL ?? "").trim() ||
+    "https://share.google/Bj2WROz8nXP0pRtjf",
   mapsEmbedUrl: (process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_URL ?? "").trim(),
   /** Keyless Maps link built from the street address — no API key, no billing. */
   googleMapsLink:

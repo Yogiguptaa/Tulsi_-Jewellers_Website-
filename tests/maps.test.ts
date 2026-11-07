@@ -18,7 +18,9 @@ describe("maps links", () => {
   it("always has a working directions link, configured or not", () => {
     const href = directionsHref();
     expect(href.startsWith("https://")).toBe(true);
-    expect(href).toContain("Tulsi");
+    // The supplied business listing link wins; the address search is only the
+    // fallback when no valid link is configured.
+    expect(href).toBe(safeHttpsUrl(CONTACT.mapsLink));
   });
 
   it("keeps the published address in the fallback search", () => {

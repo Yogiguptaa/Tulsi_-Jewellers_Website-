@@ -34,6 +34,7 @@
  *    "Latest available rate".
  */
 
+import { fetchJsonOrThrow } from "@/lib/http";
 import { inrPerGram, type ProviderConfig, type ProviderFetchResult, type RateMapper, type RawRate } from "../mappers/types";
 import type { RateProvider } from "../providers";
 
@@ -78,10 +79,6 @@ function endpoint(): string {
   }
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 /** Numeric value from the payload, or null. Strings are parsed, never guessed. */
 function readNumber(table: Record<string, unknown>, field: string): number | null {
   const value = table[field];
@@ -97,53 +94,14 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** Returns the raw payload, retrying only network failures and 5xx responses. */
+/**
+ * Returns the raw payload through the shared HTTP helper: an 8 s timeout, three
+ * attempts with exponential backoff, and no follow-redirect (the key travels in
+ * the query string). A 4xx is reported immediately — retrying it only burns
+ * quota.
+ */
 async function fetchWithRetries(url: string): Promise<unknown> {
-  const attempts = 3;
-  let lastError: Error = new Error("The rate provider could not be reached.");
-
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-        // The key travels in the query string; a redirect would hand it to
-        // another host, so redirects are refused rather than followed.
-        redirect: "error",
-      });
-    } catch {
-      lastError = new Error("The rate provider could not be reached (network error).");
-      if (attempt < attempts) {
-        await sleep(500 * attempt * attempt);
-        continue;
-      }
-      throw lastError;
-    }
-
-    if (response.status >= 500) {
-      lastError = new Error(`The rate provider responded with HTTP ${response.status}.`);
-      if (attempt < attempts) {
-        await sleep(500 * attempt * attempt);
-        continue;
-      }
-      throw lastError;
-    }
-
-    // 4xx (including 429 / quota) is a decision, not a blip: retrying spends
-    // quota and cannot succeed, so it is reported immediately.
-    if (!response.ok) {
-      throw new Error(`The rate provider responded with HTTP ${response.status}.`);
-    }
-
-    try {
-      return (await response.json()) as unknown;
-    } catch {
-      throw new Error("The rate provider returned a response that was not valid JSON.");
-    }
-  }
-
-  throw lastError;
+  return fetchJsonOrThrow(url, { label: "rates:metalsdev" });
 }
 
 function asRecord(value: unknown, message: string): Record<string, unknown> {

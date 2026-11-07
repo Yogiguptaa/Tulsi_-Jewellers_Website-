@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   MessageCircle,
   Phone,
+  RefreshCw,
   Share2,
 } from "lucide-react";
 import {
@@ -159,6 +160,16 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
           )}
           {lang === "hi" ? status.hi : status.en}
         </span>
+
+        {/* Past the freshness window the last verified value stays on the board,
+            labelled as being refreshed. It is never hidden and never replaced
+            with a guess; the real timestamp sits right next to it. */}
+        {snapshot.status === "stale" ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-maroon/30 bg-maroon/5 px-3 py-1.5 text-xs font-medium text-maroon">
+            <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            {t("rates.updating")}
+          </span>
+        ) : null}
 
         {/* Only shown once there is a timestamp to show: with no rate recorded,
             this line just repeated the status badge word for word. */}

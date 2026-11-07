@@ -32,6 +32,7 @@
  *    page prints it next to the value.
  */
 
+import { fetchJsonOrThrow } from "@/lib/http";
 import { hasApiKey, endpointHost, parseDeclaredUnit, resolveMapper, MAPPERS } from "./mappers";
 import type { ProviderConfig, ProviderFetchResult, RateMapper } from "./mappers/types";
 import type { ProviderStatus, RateObservation } from "./types";
@@ -184,20 +185,9 @@ function externalProvider(mapper: RateMapper, config: ProviderConfig): RateProvi
       }
 
       const { url, headers } = mapper.request(config);
-      const response = await fetch(url, {
-        headers,
-        // A scheduled job, never a user request: no Next.js fetch cache.
-        cache: "no-store",
-        // The key stays in the query string/header; a redirect would carry it to
-        // another host, so redirects are not followed.
-        redirect: "error",
-      });
-      if (!response.ok) {
-        // Provider error bodies can echo the request URL, so only the status is
-        // reported here. Never the URL, never the key.
-        throw new Error(`The rate provider responded with HTTP ${response.status}.`);
-      }
-      const payload: unknown = await response.json();
+      // Shared helper: 8 s timeout, three attempts with backoff, no redirects,
+      // and no URL or key in any error message.
+      const payload = await fetchJsonOrThrow(url, { headers, label: "rates:external" });
       return mapper.map(payload, config);
     },
   };

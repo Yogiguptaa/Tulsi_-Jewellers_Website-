@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import {
+import Link from "next/link";import {
   ArrowRight,
   BadgeIndianRupee,
   Gem,
@@ -10,8 +9,7 @@ import {
   Phone,
   Sparkles,
   TrendingUp,
-} from "lucide-react";
-import {
+} from "lucide-react";import { useIntroReplay, CinematicIntro } from "@/components/intro/CinematicIntro";import {
   COLLECTIONS,
   CONTACT,
   DELIVERY,
@@ -23,26 +21,9 @@ import {
   telDisplay,
   telHref,
   whatsappHref,
-} from "@/lib/config";
-import { FAQ_ITEMS } from "@/lib/content/faq";
-import type { Review } from "@/lib/content/reviews";
-import { GUIDES } from "@/lib/content/guides";
-import { getFeatured } from "@/lib/catalogue/select";
-import { MEDIA_ASSETS } from "@/lib/catalogue/images";
-import HeroMedia from "@/components/catalogue/HeroMedia";
-import type { Product } from "@/lib/catalogue/types";
-import { useLanguage } from "@/components/providers/LanguageProvider";
-import { buttonClasses } from "@/components/ui/Button";
-import SectionHeading from "@/components/ui/SectionHeading";
-import Accordion from "@/components/ui/Accordion";
-import ProductGrid from "@/components/catalogue/ProductGrid";
-import RateTicker from "@/components/rates/RateTicker";
-import type { ApiRatesPayload } from "@/lib/rates/api-payload";
-import TrustGrid from "@/components/content/TrustGrid";
-import TrendingStyles from "@/components/content/TrendingStyles";
-import BangleShowcase from "@/components/content/BangleShowcase";
-import FestiveWomenBand from "@/components/content/FestiveWomenBand";
-import ReviewCarousel from "@/components/content/ReviewCarousel";
+} from "@/lib/config";import { FAQ_ITEMS } from "@/lib/content/faq";import type { Review } from "@/lib/content/reviews";import { GUIDES } from "@/lib/content/guides";import { getFeatured } from "@/lib/catalogue/select";import { MEDIA_ASSETS } from "@/lib/catalogue/images";import HeroMedia from "@/components/catalogue/HeroMedia";
+import type { Product } from "@/lib/catalogue/types";import { useLanguage } from "@/components/providers/LanguageProvider";import { buttonClasses } from "@/components/ui/Button";import SectionHeading from "@/components/ui/SectionHeading";import Accordion from "@/components/ui/Accordion";import ProductGrid from "@/components/catalogue/ProductGrid";import RateTicker from "@/components/rates/RateTicker";
+import type { ApiRatesPayload } from "@/lib/rates/api-payload";import TrustGrid from "@/components/content/TrustGrid";import TrendingStyles from "@/components/content/TrendingStyles";import BangleShowcase from "@/components/content/BangleShowcase";import CraftsmanshipSection from "@/components/content/CraftsmanshipSection";import FestiveWomenBand from "@/components/content/FestiveWomenBand";import ReviewCarousel from "@/components/content/ReviewCarousel";
 
 /**
  * Home page. Ordered for a visitor who may only scroll once: what the showroom
@@ -72,6 +53,7 @@ export default function HomeView({
   initialRates?: ApiRatesPayload | null;
 }) {
   const { lang, t } = useLanguage();
+  const { handleReplay } = useIntroReplay();
   const featured = getFeatured(products, 8);
   const waHref = whatsappHref("Hello Tulsi Jewellers, I would like to know more.");
   const phone = CONTACT.phones[0];
@@ -97,6 +79,7 @@ export default function HomeView({
             <p className="max-w-xl text-base italic text-charcoal/75 sm:text-lg">
               {pick(SITE.tagline, lang)}
             </p>
+            <CinematicIntro tagline={{ en: SITE.tagline.en, hi: SITE.tagline.hi }} />
             <p className="max-w-xl text-sm leading-relaxed text-charcoal/70 sm:text-base">
               {t("home.heroBody")}
             </p>
@@ -252,6 +235,9 @@ export default function HomeView({
 
       {/* The bangle room: a mosaic of four styles, each with its own enquiry. */}
       <BangleShowcase />
+
+      {/* The craft: hands-only bench work, honestly credited. */}
+      <CraftsmanshipSection />
 
       {/* Scheme */}
       <section className="bg-maroon text-offwhite">
@@ -427,6 +413,17 @@ export default function HomeView({
           </div>
         </section>
       ) : null}
+      <div className="border-t border-gold/20 bg-offwhite/70">
+        <div className="container-page flex justify-center py-8">
+          <button
+            type="button"
+            onClick={handleReplay}
+            className="inline-flex items-center gap-2 rounded-sm border border-gold/50 px-4 py-2 text-sm text-maroon transition-colors hover:bg-maroon/10"
+          >
+            {lang === "hi" ? "इंट्रो दोबारा देखें" : "Watch the intro again"}
+          </button>
+        </div>
+      </div>
     </>
   );
 }
