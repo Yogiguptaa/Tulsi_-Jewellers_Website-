@@ -151,7 +151,9 @@ async function rowsFromProvider(provider: ReturnType<typeof resolveProvider>["ac
       purity: rate.purity,
       unit: rate.unit,
       rate: rate.rate,
-      source: provider.sourceName,
+      // The feed that actually answered (the chain reports it), so a row is
+      // never labelled with a source that did not produce it.
+      source: result.sourceName ?? provider.sourceName,
       provider: provider.recordAs ?? provider.kind,
       rate_type: rate.rateType,
       observed_at: result.observedAt,
@@ -178,6 +180,7 @@ async function liveFeedSnapshot(): Promise<RatesSnapshot | null> {
     candidates.push(resolution.active);
   }
   const internationalFeed =
+    resolution.requested === "auto" ||
     resolution.requested === "spot" ||
     resolution.requested === "metalcharts" ||
     resolution.requested === "metalsdev";

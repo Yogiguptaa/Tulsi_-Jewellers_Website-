@@ -40,6 +40,7 @@ import { METALS_DEV_HOST, metalsDevProvider } from "./providers/metalsDev";
 import { METALCHARTS_HOST, metalChartsProvider } from "./providers/metalCharts";
 import { SPOT_GOLD_ENDPOINT, spotProvider } from "./providers/spot";
 import { indiaProvider } from "./providers/india";
+import { autoProvider } from "./providers/auto";
 
 export const SPOT_HOST = new URL(SPOT_GOLD_ENDPOINT).host;
 
@@ -101,16 +102,17 @@ function readConfig(): ProviderConfig {
  * back to manual entry with a warning in the admin panel.
  */
 function requestedProvider(): {
-  requested: "manual" | "external" | "metalsdev" | "metalcharts" | "spot" | "india";
+  requested: "manual" | "external" | "metalsdev" | "metalcharts" | "spot" | "india" | "auto";
   warn: string | null;
 } {
   const raw = (process.env.RATE_PROVIDER ?? "").trim().toLowerCase();
-  if (raw === "") {
-    // India first, always. A converted international spot price sits 15–22%
-    // below what an Indian counter quotes, so it can never be the default: the
-    // showroom's Indian benchmark is. Spot stays available, but only as an
-    // explicit, clearly labelled opt-in.
-    return { requested: "india", warn: null };
+  if (raw === "" || raw === "auto") {
+    // The automatic chain, so the scheduled job can actually publish a new rate
+    // without a commit. The Indian benchmark file stays available with
+    // RATE_PROVIDER=india, but it can never be the default again: it only
+    // changes when a human commits a new file, which is exactly how the board
+    // stood still for days while every scheduled run reported success.
+    return { requested: "auto", warn: null };
   }
   if (raw === "spot" || raw === "gold-api" || raw === "keyless") {
     return { requested: "spot", warn: null };
@@ -132,7 +134,7 @@ function requestedProvider(): {
     requested: "manual",
     warn:
       `RATE_PROVIDER="${raw}" is not a known value, so the manual provider is in use. ` +
-      'Use "india", "metalcharts", "metalsdev", "spot", "manual" or "external".',
+      'Use "auto", "india", "metalcharts", "metalsdev", "spot", "manual" or "external".',
   };
 }
 
@@ -198,7 +200,7 @@ function externalProvider(mapper: RateMapper, config: ProviderConfig): RateProvi
 /* -------------------------------------------------------------------------- */
 
 export type ProviderResolution = {
-  requested: "manual" | "external" | "metalsdev" | "metalcharts" | "spot" | "india";
+  requested: "manual" | "external" | "metalsdev" | "metalcharts" | "spot" | "india" | "auto";
   active: RateProvider;
   /** Non-null when the requested provider could not be honoured. */
   problem: string | null;
@@ -216,6 +218,13 @@ export function resolveProvider(): ProviderResolution {
 
   if (requested === "manual") {
     return { requested, active: manualProvider, problem: warn, mapper: null, mapperId: null };
+  }
+
+  // The default: an ordered fail-over chain. MetalCharts first (when a key is
+  // set), then the key-less gold-api.com feed, then Metals.Dev (when a key is
+  // set), then COMEX futures. One feed failing never blanks the board.
+  if (requested === "auto") {
+    return { requested, active: autoProvider, problem: null, mapper: null, mapperId: "auto" };
   }
 
   // The key-less automatic feed: real market data with no signup, so a new
@@ -321,7 +330,9 @@ export function providerStatuses(): ProviderStatus[] {
       publication: resolution.active.publication,
       refreshMinutes: resolution.active.refreshMinutes,
       endpointHost:
-        resolution.mapperId === "metalsdev"
+        resolution.mapperId === "auto"
+          ? SPOT_HOST
+          : resolution.mapperId === "metalsdev"
           ? METALS_DEV_HOST
           : resolution.mapperId === "metalcharts"
             ? METALCHARTS_HOST
@@ -333,7 +344,9 @@ export function providerStatuses(): ProviderStatus[] {
                   ? endpointHost(config.apiUrl)
                   : null,
       hasKey:
-        resolution.mapperId === "metalsdev"
+        resolution.mapperId === "auto"
+          ? true
+          : resolution.mapperId === "metalsdev"
           ? metalsDevProvider.isConfigured()
           : resolution.mapperId === "metalcharts"
             ? metalChartsProvider.isConfigured()

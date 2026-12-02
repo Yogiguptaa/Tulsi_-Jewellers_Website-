@@ -39,6 +39,12 @@ export type RawRate = {
 };
 
 export type ProviderFetchResult = {
+  /**
+   * The feed that actually answered, when it differs from the provider that was
+   * called. The fail-over chain sets this, so a row is never labelled with a
+   * source that did not produce it.
+   */
+  sourceName?: string;
   /** When the SOURCE says the value was observed (never "now"). */
   observedAt: string;
   /** ISO 4217 code the provider quoted in. Only INR is accepted. */

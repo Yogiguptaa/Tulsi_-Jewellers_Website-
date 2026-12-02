@@ -1,5 +1,12 @@
 # Rate provider (external feed) — setup, cost and licence
 
+> **Default changed 2 December 2026.** With `RATE_PROVIDER` unset the site now uses the
+> ordered automatic chain (MetalCharts → gold-api.com → Metals.Dev → COMEX futures), because
+> the committed benchmark file below only changes when someone commits it, and the board stood
+> still while every scheduled run reported success. `RATE_PROVIDER=india` still selects the
+> showroom's own benchmark, and `RATE_INDIAN_MARKET_PCT` states the gap to it. The reason and
+> the evidence are in `docs/RATES_AUDIT.md`.
+
 This document only matters once you decide to switch the automatic feed on.
 
 ## 0. Which provider is which

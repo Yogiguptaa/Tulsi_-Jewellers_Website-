@@ -8,11 +8,38 @@ import { safeFetchJson } from "@/lib/safeFetch";
  *      including 429, is a decision, not a blip), and
  *   2. a USD→INR reference rate, because an Indian shop quotes rupees.
  *
- * The FX rate is either pinned by the owner (`RATE_USD_INR`) or read from the
- * documented Frankfurter daily reference endpoint. An implausible value is
- * refused rather than applied — a wrong FX rate silently produces a wrong gold
- * rate, which is exactly the failure this system exists to prevent.
+ * THE FX RATE, AND WHY IT HAS A FAIL-OVER
+ * ───────────────────────────────────────
+ * A single FX endpoint is a single point of failure for every converted rate: if
+ * Frankfurter is down the whole board goes quiet even though the metal feed is
+ * fine. Two independent, key-less, free reference endpoints are therefore tried
+ * in order:
+ *
+ *   1. Frankfurter  GET https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR
+ *      { "amount": 1.0, "base": "USD", "date": "2026-12-01",
+ *        "rates": { "INR": 92.5 } }                       (verified 2026-12-02)
+ *   2. open.er-api  GET https://open.er-api.com/v6/latest/USD
+ *      { "result": "success", "rates": { "INR": 92.5, … } } (verified 2026-12-02)
+ *
+ * Both are daily reference rates, not live ticks, so the result is cached for
+ * six hours in the warm instance: one FX call per six hours instead of one per
+ * rate fetch, which also keeps the free tier untouched. The cached value is
+ * only ever used within those six hours — after that the endpoints are asked
+ * again, and if both fail the conversion is refused rather than made with an
+ * unverified rate.
+ *
+ * `RATE_USD_INR` pins the rate (useful when both references are unavailable).
+ * `RATE_FX_URL` overrides the FIRST endpoint only, for an owner who wants to
+ * point Frankfurter at a mirror.
+ *
+ * An implausible value (outside 20–500) is refused rather than applied: a wrong
+ * FX rate silently produces a wrong gold rate, which is exactly the failure
+ * this system exists to prevent.
  */
+
+export const FX_CACHE_MS = 6 * 60 * 60 * 1000;
+const FX_MIN = 20;
+const FX_MAX = 500;
 
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -22,10 +49,11 @@ export function sleep(ms: number): Promise<void> {
  * One real HTTP call for a rate feed.
  *
  * The retry, timeout and "never throw from the transport" rules live in
- * `lib/safeFetch.ts`; this wrapper only translates its typed failure into the
- * sentences the admin panel shows. A 4xx stays final (a wrong key must surface,
- * not loop), a 5xx or a dropped connection gets three attempts, and a call that
- * hangs is cut off instead of holding the request open.
+ * `lib/safeFetch.ts` (8 s per attempt); this wrapper only translates its typed
+ * failure into the sentences the admin panel shows. A 4xx stays final (a wrong
+ * key must surface, not loop), a 5xx or a dropped connection gets three
+ * attempts, and a call that hangs is cut off instead of holding the request
+ * open.
  */
 export async function fetchJsonWithRetry(
   url: string,
@@ -46,27 +74,96 @@ function asRecord(value: unknown, message: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function plausibleInr(value: unknown): number | null {
+  const rate = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(rate) || rate < FX_MIN || rate > FX_MAX) return null;
+  return rate;
+}
+
+/** Frankfurter: `{ base: "USD", rates: { INR: 92.5 } }`. */
+function readFrankfurter(payload: unknown): number | null {
+  try {
+    const body = asRecord(payload, "unexpected response");
+    const rates = asRecord(body.rates, "no rates");
+    return plausibleInr(rates.INR);
+  } catch {
+    return null;
+  }
+}
+
+/** open.er-api.com: `{ result: "success", rates: { INR: 92.5 } }`. */
+function readErApi(payload: unknown): number | null {
+  try {
+    const body = asRecord(payload, "unexpected response");
+    if (body.result !== "success") return null;
+    const rates = asRecord(body.rates, "no rates");
+    return plausibleInr(rates.INR);
+  } catch {
+    return null;
+  }
+}
+
+type FxTarget = { label: string; url: string; read: (payload: unknown) => number | null };
+
+function targets(): FxTarget[] {
+  return [
+    {
+      label: "Frankfurter daily reference rate",
+      url: (process.env.RATE_FX_URL ?? "https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR").trim(),
+      read: readFrankfurter,
+    },
+    {
+      label: "open.er-api.com daily reference rate",
+      url: "https://open.er-api.com/v6/latest/USD",
+      read: readErApi,
+    },
+  ];
+}
+
+type FxCache = { at: number; rate: number; source: string };
+
+const fxHost = globalThis as typeof globalThis & { __tulsiUsdInr?: FxCache };
+
+/** Drop the cached rate. Used by the FX fail-over test and by diagnostics. */
+export function clearFxCache(): void {
+  delete fxHost.__tulsiUsdInr;
+}
+
 /**
- * USD→INR. `RATE_USD_INR` wins when set (useful when the daily reference rate
- * is unavailable); otherwise the Frankfurter daily reference endpoint is read.
+ * USD→INR. `RATE_USD_INR` wins when set; otherwise a six-hour cached value,
+ * otherwise the two reference endpoints in order. Throws — never guesses — when
+ * neither answers, so the converted rates are withheld rather than wrong.
  */
 export async function usdToInr(): Promise<{ rate: number; source: string }> {
   const pinned = Number(process.env.RATE_USD_INR);
-  if (Number.isFinite(pinned) && pinned > 0) {
+  if (Number.isFinite(pinned) && pinned > 0 && pinned >= FX_MIN && pinned <= FX_MAX) {
     return { rate: pinned, source: "RATE_USD_INR (owner-set)" };
   }
 
-  const url = (process.env.RATE_FX_URL ?? "https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR").trim();
-  const payload = await fetchJsonWithRetry(url, {});
-  const body = asRecord(payload, "The exchange-rate service returned an unexpected response.");
-  const rates = asRecord(body.rates, "The exchange-rate service returned no rates.");
-  const inr = rates.INR;
-  const value = typeof inr === "number" ? inr : Number(inr);
-  if (!Number.isFinite(value) || value < 20 || value > 500) {
-    throw new Error(
-      "The USD→INR reference rate was missing or implausible, so the spot price was not converted. " +
-        "Set RATE_USD_INR to the day's rate and run again.",
-    );
+  const cached = fxHost.__tulsiUsdInr;
+  if (cached && Date.now() - cached.at < FX_CACHE_MS) {
+    return { rate: cached.rate, source: cached.source };
   }
-  return { rate: value, source: "Frankfurter daily reference rate" };
+
+  const tried: string[] = [];
+  for (const target of targets()) {
+    try {
+      const payload = await fetchJsonWithRetry(target.url, {});
+      const rate = target.read(payload);
+      if (rate === null) {
+        tried.push(`${target.label}: no plausible INR value`);
+        continue;
+      }
+      const source = `${target.label} (cached up to six hours)`;
+      fxHost.__tulsiUsdInr = { at: Date.now(), rate, source };
+      return { rate, source };
+    } catch (error) {
+      tried.push(`${target.label}: ${error instanceof Error ? error.message : "failed"}`);
+    }
+  }
+
+  throw new Error(
+    "The USD→INR reference rate was unavailable from both free references, so the international " +
+      `price was not converted. ${tried.join(" | ")}. Set RATE_USD_INR to the day's rate and run again.`,
+  );
 }
