@@ -302,6 +302,7 @@ export const en = {
   "rates.source": "Source",
   "rates.sources": "Sources",
   "rates.sourceUnavailable": "Source not stated",
+  "rates.shopRate": "Shop rate – updated {time}",
   "rates.ratePendingApproval": "Rate update awaiting approval at the showroom",
   "rates.session": "Session",
   "rates.change": "Change",

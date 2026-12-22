@@ -155,6 +155,7 @@ export async function saveManualRates(
         purity: row.fineness,
         unit: row.unit,
         rate: value,
+        rateType: "manual",
         session,
         gstIncluded,
         makingChargesIncluded,
@@ -251,6 +252,23 @@ export async function saveManualRates(
     const note = logError
       ? " The audit-log entry could not be written — run supabase/migrations/2026-10-11_stage-8_admin_audit_log.sql."
       : "";
+    // Only an entry dated today (IST) is shown on the site; an older one is
+    // kept in the record but never presented as today's rate. Say which happened
+    // instead of claiming the site now shows a value it is ignoring.
+    const todayIST = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    if (text(data, "observedDate") !== todayIST) {
+      return ok(
+        `Saved ${rows.length} rate(s) to the record, but they are not shown on the site: ` +
+          "the rates page only uses an entry dated today (IST)." +
+          note,
+      );
+    }
+
     const published = rows.length - held;
     return ok(
       `${published} of ${rows.length} rate(s) published.` +

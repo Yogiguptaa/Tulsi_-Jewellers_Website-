@@ -295,23 +295,46 @@ export async function readRatesSnapshotNow(): Promise<RatesSnapshot> {
 /** Turn stored rows into the snapshot every page renders. Never invents a value. */
 function assembleSnapshot(rows: MetalRateRow[]): RatesSnapshot {
   {
-    // A rate the showroom typed in itself is the rate it stands behind, so a
-    // fresh manual row leads its series ahead of an automatic one. Once it is
-    // older than the staleness window the automatic value takes over again —
-    // an old entry must never freeze the board.
-    const nowMs = Date.now();
-    const manualIsFresh = (observation: RateObservation & { manual: boolean }) =>
-      observation.manual && nowMs - Date.parse(observation.observedAt) <= STALE_AFTER_HOURS * 3_600_000;
+    // A rate the showroom typed in itself is the rate it stands behind — but
+    // only for the day it was entered. Today's entry leads its series ahead of
+    // any automatic value, so it always wins. An entry from an earlier day is
+    // left out of the board entirely rather than shown as today's rate: the
+    // automatic feed speaks for today instead. (It stays in the database, so the
+    // history chart still shows the day it was recorded on.)
+    const today = istDay(new Date().toISOString());
+    const manualIsToday = (observation: RateObservation & { manual: boolean }) =>
+      observation.manual && istDay(observation.observedAt) === today;
 
     const observations = rows
       .map((row) => ({ ...toObservation(row), manual: row.provider === "manual" }))
       .filter((observation) => Number.isFinite(observation.rate) && observation.rate > 0)
+      .filter((observation) => !observation.manual || manualIsToday(observation))
       .sort((a, b) => {
-        const aManual = manualIsFresh(a) ? 1 : 0;
-        const bManual = manualIsFresh(b) ? 1 : 0;
+        const aManual = manualIsToday(a) ? 1 : 0;
+        const bManual = manualIsToday(b) ? 1 : 0;
         if (aManual !== bManual) return bManual - aManual;
         return Date.parse(b.observedAt) - Date.parse(a.observedAt);
       });
+
+    // Ids of today's shop entries, so a line can say it is the shop's own rate
+    // rather than an automatically fetched one.
+    const shopRateIds = new Set(
+      observations.filter((observation) => manualIsToday(observation)).map((observation) => observation.id),
+    );
+    // Ids of converted spot values, so the "converted spot" wording and its
+    // attribution are only printed for a value that is actually on the board —
+    // never for a line a shop entry has taken over.
+    const spotIds = new Set(
+      rows
+        .filter(
+          (row) =>
+            row.rate_type === "spot_converted" ||
+            row.provider === "metalsdev" ||
+            row.provider === "spot" ||
+            /spot/i.test(row.source ?? ""),
+        )
+        .map((row) => row.id),
+    );
 
     // Group per series, newest first. A few entries are kept per series so the
     // change can be measured against the previous DAY rather than against the
@@ -338,27 +361,40 @@ function assembleSnapshot(rows: MetalRateRow[]): RatesSnapshot {
       const deltaAbs = latest && previous ? latest.rate - previous.rate : null;
       const deltaPct =
         latest && previous && previous.rate > 0 ? ((latest.rate - previous.rate) / previous.rate) * 100 : null;
-      return { row: { ...row, purityLabel: row.purityLabel }, latest, previous, deltaAbs, deltaPct };
+      return {
+        row: { ...row, purityLabel: row.purityLabel },
+        latest,
+        previous,
+        deltaAbs,
+        deltaPct,
+        manualOverride: latest ? shopRateIds.has(latest.id) : false,
+      };
     });
 
-    const newest = observations[0]?.observedAt ?? null;
-    const ageHours = newest ? (Date.now() - Date.parse(newest)) / 3_600_000 : Number.POSITIVE_INFINITY;
-
-    // "Live" may only be claimed by a feed that genuinely updates through the
-    // day AND whose newest value is minutes old. A published benchmark (IBJA's
-    // AM/PM rate, for example) is never described as live, however fresh it is.
     const provider = resolveProvider().active;
-    const intraday = provider.publication === "intraday";
-    // A converted spot value is never presented as an IBJA benchmark. Read from
-    // the row's provider/source rather than a newer column, so the page keeps
-    // working before the Stage 12 migration has been run.
-    const spotConverted = rows.some(
-      (row) =>
-        row.rate_type === "spot_converted" ||
-        row.provider === "metalsdev" ||
-        row.provider === "spot" ||
-        /spot/i.test(row.source ?? ""),
+    // A converted spot value is never presented as an IBJA benchmark. Only the
+    // value actually on the board counts, so a shop entry that has taken over a
+    // line removes the converted-spot wording and attribution from the board.
+    const spotConverted = lines.some(
+      (line) => line.latest !== null && spotIds.has(line.latest.id),
     );
+
+    // The board is the shop's own entries when every line carries one for today.
+    // An intraday feed must not lend its "Live" label to a number a person
+    // typed in, however fresh that entry is.
+    const shopRateBoard = lines.every((line) => line.manualOverride === true);
+    const intraday = provider.publication === "intraday" && !shopRateBoard;
+
+    // The age of the board is the newest of the values actually published, not
+    // of every row read: an older value that was ignored must not decide how
+    // fresh the page claims to be.
+    const newest = lines.reduce<string | null>((latest, line) => {
+      if (!line.latest) return latest;
+      return !latest || Date.parse(line.latest.observedAt) > Date.parse(latest)
+        ? line.latest.observedAt
+        : latest;
+    }, null);
+    const ageHours = newest ? (Date.now() - Date.parse(newest)) / 3_600_000 : Number.POSITIVE_INFINITY;
 
     let status: RateStatusKind = "updated";
     if (!newest) status = "unavailable";
@@ -369,16 +405,18 @@ function assembleSnapshot(rows: MetalRateRow[]): RatesSnapshot {
     // One entry per distinct source, newest first. Values are never merged
     // across sources, so when a board shows values from two sources it says so
     // here and labels each line as well.
+    // Built from the observations that were kept, so a source whose only rows
+    // were ignored is not named on the board either.
     const sources: RateSource[] = [];
     const seenSources = new Set<string>();
-    for (const row of rows) {
-      const name = row.source ?? "unspecified";
+    for (const observation of observations) {
+      const name = observation.source ?? "unspecified";
       if (seenSources.has(name)) continue;
       seenSources.add(name);
       sources.push({
         name,
-        observedAt: row.observed_at,
-        isManual: !row.provider || row.provider === "manual",
+        observedAt: observation.observedAt,
+        isManual: observation.manual,
       });
     }
 
@@ -391,7 +429,11 @@ function assembleSnapshot(rows: MetalRateRow[]): RatesSnapshot {
       sources,
       intraday,
       spotConverted,
-      customerNote: provider.customerNote ?? (spotConverted ? SPOT_CONVERTED_NOTE : null),
+      // A board made up only of today's shop entries is not a converted spot
+      // board, so it carries no converted-spot wording at all.
+      customerNote: shopRateBoard
+        ? null
+        : (provider.customerNote ?? (spotConverted ? SPOT_CONVERTED_NOTE : null)),
       isConfigured: true,
       asOf: newest,
       generatedAt: new Date().toISOString(),

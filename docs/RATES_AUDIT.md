@@ -122,6 +122,18 @@ to the Indian counter rate and is applied by the spot feed only.
    the six-hour cache, the chain order, the COMEX fallback and the total
    failure path, with `fetch` stubbed at the network boundary.
 
+6. **`ingest.ts` / `admin/actions.ts`** — a shop-entered rate is no longer held
+   back by the 6% jump gate when the value it replaces is a converted spot price
+   (`rate_type = 'spot_converted'` or a spot source). The gap between converted
+   international spot and the Indian counter rate is normally 15–22%, so the
+   gate would otherwise hold every real shop rate for approval. The delta is
+   still recorded, and automatic values still obey the gate.
+7. **`service.ts`** — a board made up only of today's shop entries no longer
+   prints the converted-spot customer note, even when the active provider is a
+   spot feed.
+8. **`tests/rates-override.test.ts`** (new) — 5 tests over the override
+   baseline rule and the all-shop-board note.
+
 ## 6. What this means for what customers see
 
 A converted international rate is labelled as converted, with the "Indian
@@ -129,7 +141,8 @@ market rates can differ due to duty, taxes and local premiums" note, and is
 never called the IBJA benchmark. It sits roughly 15–22 % below a typical
 Indian counter rate. The showroom closes that gap deliberately, through
 `RATE_INDIAN_MARKET_PCT`, or by entering today's own benchmark in
-`/admin/rates` (whose fresh manual row outranks every automatic value).
+`/admin/rates` (whose row dated today in IST outranks every automatic value and
+   is labelled "Shop rate – updated <time IST>"; an older row is ignored).
 Nothing here invents a duty or tax percentage.
 
 ## 7. Verification actually run

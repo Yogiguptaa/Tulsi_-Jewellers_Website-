@@ -50,6 +50,11 @@ export type RateLine = {
   previous: RateObservation | null;
   deltaAbs: number | null;
   deltaPct: number | null;
+  /**
+   * True when `latest` is a rate typed in at the showroom today, which wins
+   * over the automatic feed. The UI labels it "Shop rate – updated <time IST>".
+   */
+  manualOverride?: boolean;
 };
 
 /** Every distinct source currently behind the published values. */

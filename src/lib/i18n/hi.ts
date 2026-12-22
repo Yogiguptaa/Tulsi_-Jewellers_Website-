@@ -296,6 +296,7 @@ export const hi: Dictionary = {
   "rates.source": "स्रोत",
   "rates.sources": "स्रोत",
   "rates.sourceUnavailable": "स्रोत घोषित नहीं",
+  "rates.shopRate": "दुकान का भाव – {time} को अपडेट",
   "rates.ratePendingApproval": "भाव अद्यतन शोरूम की स्वीकृति की प्रतीक्षा में",
   "rates.session": "सत्र",
   "rates.change": "बदलाव",

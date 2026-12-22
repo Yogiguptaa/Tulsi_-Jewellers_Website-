@@ -99,8 +99,10 @@ when `RATE_PROVIDER` is unset, and it runs every day.
    (<https://metalcharts.org>, free plan, 200 calls/month, attribution already
    printed), set `RATE_PROVIDER=metalcharts` and `RATE_API_KEY=…`, then
    `node scripts/check-rate-provider.mjs`.
-9. ⬜ **If you enter the rate yourself**, use `/admin/rates` → manual entry. A fresh
-   manual value leads its series for 36 hours, then the automatic feed takes over.
+9. ⬜ **If you enter the rate yourself**, use `/admin/rates` → manual entry. An entry
+   dated today (IST) always wins over the automatic feed and is labelled
+   "Shop rate – updated <time IST>"; an entry from an earlier day is ignored, so
+   the automatic value stays on the board.
 10. ⬜ Diagnose anything unexpected with
    `curl http://localhost:3210/api/dev/rates-status` (development only, 404 in
    production): it shows where values are stored, which variable names are set, the

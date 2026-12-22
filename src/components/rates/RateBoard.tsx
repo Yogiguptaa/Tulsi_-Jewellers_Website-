@@ -26,6 +26,7 @@ import {
   formatDelta,
   formatINR,
   formatRate,
+  formatTimeIST,
   sessionLabel,
 } from "@/lib/rates/format";
 import type { RatesSnapshot } from "@/lib/rates/types";
@@ -104,6 +105,12 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
           : "text-charcoal/70",
     session: line.latest ? sessionLabel(line.latest.session, lang) : "—",
     observedAt: line.latest ? formatDateTime(line.latest.observedAt, lang) : "—",
+    // Today's entry from the showroom wins over the automatic feed, and says
+    // so: "Shop rate – updated 2:30 pm IST".
+    shopRate:
+      line.manualOverride && line.latest
+        ? t("rates.shopRate", { time: formatTimeIST(line.latest.observedAt, lang) ?? "" })
+        : null,
   }));
 
   // Nothing recorded (or nothing readable): say so in one plain sentence and
@@ -264,6 +271,9 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
                 <p className="text-sm text-charcoal/70">{t("rates.unavailable")}</p>
               )}
             </div>
+            {row.shopRate ? (
+              <p className="text-[11px] font-medium text-maroon">{row.shopRate}</p>
+            ) : null}
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-charcoal/70">
               {row.delta ? (
                 <div className="flex gap-1">
@@ -346,6 +356,11 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
                   ) : (
                     <span className="text-charcoal/70">{t("rates.unavailable")}</span>
                   )}
+                  {row.shopRate ? (
+                    <span className="mt-1 block text-[11px] font-medium text-maroon">
+                      {row.shopRate}
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-4 py-3">
                   {row.delta ? (

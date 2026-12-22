@@ -92,6 +92,22 @@ export function formatDateTime(iso: string | null, lang: "en" | "hi" = "en"): st
   }).format(date);
 }
 
+/**
+ * Clock time in India for a shop entry: "2:30 pm IST". The zone is named, so the
+ * time next to "Shop rate" cannot be read as any other country's clock.
+ */
+export function formatTimeIST(iso: string | null, lang: "en" | "hi" = "en"): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+    timeZoneName: "short",
+  }).format(date);
+}
+
 export function formatDate(iso: string, lang: "en" | "hi" = "en"): string {
   const date = new Date(iso);
   return new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", {

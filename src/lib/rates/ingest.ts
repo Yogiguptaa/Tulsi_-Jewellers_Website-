@@ -125,7 +125,24 @@ export function validateObservationTime(
 }
 
 /** The last value a customer could actually see for a series, if any. */
-export type PreviousValue = { rate: number; source: string; observedAt: string };
+export type PreviousValue = {
+  rate: number;
+  source: string;
+  observedAt: string;
+  /** 'benchmark' | 'spot_converted' | 'manual' when the row records it. */
+  rateType?: string | null;
+};
+
+/**
+ * A converted international spot price sits roughly 15–22% below the Indian
+ * counter rate. Comparing a shop-entered rate against it would flag every real
+ * shop rate as an implausible jump, so that comparison is not a valid baseline.
+ */
+export function isConvertedSpotBaseline(previous: PreviousValue | null): boolean {
+  if (!previous) return false;
+  if (previous.rateType === "spot_converted") return true;
+  return /spot|converted to INR|COMEX/i.test(previous.source);
+}
 
 export type PlausibilityVerdict =
   | { state: "ok"; deltaPct: number }
@@ -384,8 +401,10 @@ async function ingestIntoLocalStore(
       unit: raw.unit,
     });
     const verdict = checkPlausibility(raw.rate, previous);
-    const approval: "auto" | "pending" = verdict.state === "flagged" ? "pending" : "auto";
-    if (verdict.state === "flagged") {
+    const skipBaseline = raw.rateType === "manual" && isConvertedSpotBaseline(previous);
+    const approval: "auto" | "pending" =
+      verdict.state === "flagged" && !skipBaseline ? "pending" : "auto";
+    if (verdict.state === "flagged" && !skipBaseline) {
       pending += 1;
       flags.push(`${raw.metal}/${raw.purity}: ${verdict.reason}`);
     }
@@ -453,6 +472,15 @@ export async function classifyRate(
 ): Promise<{ status: "auto" | "pending"; reason: string | null; deltaPct: number | null }> {
   const previous = await previousPublishedValue(client, raw);
   const verdict = checkPlausibility(raw.rate, previous);
+  // A manual shop rate is never held back by the jump gate when the value it is
+  // replacing is a converted spot price: the gap between the two is the normal
+  // difference between international spot and the Indian counter rate, not a
+  // typo. The delta is still recorded for the audit trail.
+  if (raw.rateType === "manual" && isConvertedSpotBaseline(previous)) {
+    const deltaPct =
+      previous && previous.rate > 0 ? ((raw.rate - previous.rate) / previous.rate) * 100 : null;
+    return { status: "auto", reason: null, deltaPct: round2(deltaPct) };
+  }
   if (verdict.state === "flagged") {
     return { status: "pending", reason: verdict.reason, deltaPct: round2(verdict.deltaPct) };
   }
@@ -465,21 +493,39 @@ function round2(value: number | null): number | null {
 
 /** The newest value for a series that the public site is allowed to show. */
 export async function previousPublishedValue(client: Client, raw: RawRate): Promise<PreviousValue | null> {
-  const { data, error } = await client
-    .from("metal_rates")
-    .select("rate, source, observed_at")
-    .eq("metal", raw.metal)
-    .eq("purity", raw.purity)
-    .eq("unit", raw.unit)
-    .in("approval_status", ["auto", "approved"])
-    .order("observed_at", { ascending: false })
-    .limit(1);
+  const query = (columns: string) =>
+    client
+      .from("metal_rates")
+      .select(columns)
+      .eq("metal", raw.metal)
+      .eq("purity", raw.purity)
+      .eq("unit", raw.unit)
+      .in("approval_status", ["auto", "approved"])
+      .order("observed_at", { ascending: false })
+      .limit(1);
+
+  let { data, error } = await query("rate, source, observed_at, rate_type");
+  // Before the Stage 12 migration there is no rate_type column; the source
+  // text still tells a converted spot value apart, so the read falls back.
+  if (error && /rate_type|does not exist|schema cache/i.test(error.message)) {
+    ({ data, error } = await query("rate, source, observed_at"));
+  }
 
   if (error || !data || data.length === 0) return null;
-  const row = data[0] as { rate: number | string; source: string | null; observed_at: string };
+  const row = data[0] as unknown as {
+    rate: number | string;
+    source: string | null;
+    observed_at: string;
+    rate_type?: string | null;
+  };
   const rate = typeof row.rate === "number" ? row.rate : Number(row.rate);
   if (!Number.isFinite(rate)) return null;
-  return { rate, source: row.source ?? "unspecified", observedAt: row.observed_at };
+  return {
+    rate,
+    source: row.source ?? "unspecified",
+    observedAt: row.observed_at,
+    rateType: row.rate_type ?? null,
+  };
 }
 
 /**

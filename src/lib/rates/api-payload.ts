@@ -22,6 +22,8 @@ export type ApiRateLine = {
   source: string | null;
   deltaAbs: number | null;
   deltaPct: number | null;
+  /** True when this line is the showroom's own rate for today. */
+  manualOverride: boolean;
 };
 
 export type ApiRatesPayload = {
@@ -60,6 +62,7 @@ export function toApiPayload(snapshot: RatesSnapshot): ApiRatesPayload {
       source: line.latest?.source ?? null,
       deltaAbs: line.deltaAbs,
       deltaPct: line.deltaPct,
+      manualOverride: line.manualOverride === true,
     })),
   };
 }

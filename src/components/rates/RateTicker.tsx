@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Minus, RefreshCw, TrendingUp } from "lucide-react";
 import { CONTACT, ROUTES, telDisplay, telHref, whatsappHref } from "@/lib/config";
-import { ageLabel, formatINR, formatDateTime } from "@/lib/rates/format";
+import { ageLabel, formatINR, formatDateTime, formatTimeIST } from "@/lib/rates/format";
 import type { ApiRateLine, ApiRatesPayload } from "@/lib/rates/api-payload";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { useNowMs } from "@/lib/clock";
@@ -111,6 +111,13 @@ export default function RateTicker({ initial = null }: { initial?: ApiRatesPaylo
                       <span className="text-[11px] text-charcoal/70">
                         {line.unit === "INR_PER_10_GRAM" ? t("rates.unitPer10g") : t("rates.unitPerKg")}
                       </span>
+                      {line.manualOverride && line.observedAt ? (
+                        <span className="text-[10px] font-medium text-maroon">
+                          {t("rates.shopRate", {
+                            time: formatTimeIST(line.observedAt, lang) ?? "",
+                          })}
+                        </span>
+                      ) : null}
                       <DeltaBadge abs={line.deltaAbs} label={`${line.deltaAbs ?? 0}`} />
                     </>
                   )}
