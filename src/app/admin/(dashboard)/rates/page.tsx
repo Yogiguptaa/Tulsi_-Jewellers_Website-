@@ -10,6 +10,7 @@ import {
 } from "@/lib/admin/actions";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { RATE_ROWS, RATE_DISCLAIMER } from "@/lib/config";
+import { formatDateTime } from "@/lib/rates/format";
 import {
   ActionForm,
   Checkbox,
@@ -58,6 +59,7 @@ type PendingRow = {
   unit: "INR_PER_10_GRAM" | "INR_PER_KG";
   rate: number | string;
   source: string | null;
+  provider: string | null;
   observed_at: string;
   delta_pct: number | string | null;
   approval_reason: string | null;
@@ -84,6 +86,27 @@ function istNow(): { date: string; time: string } {
       hour12: false,
     }),
   };
+}
+
+/** Indian calendar day (YYYY-MM-DD) of an instant, whatever the server's clock. */
+function istDayOf(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(iso));
+  const part = (type: string) => parts.find((entry) => entry.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/**
+ * A shop entry dated before today (IST) stays in the record but is left out of
+ * the public board by the rates service. Show that clearly, so the owner can
+ * see why an entry is ignored instead of expecting it on the site.
+ */
+function isOldManualRow(provider: string | null, observedAt: string, todayIST: string): boolean {
+  return provider === "manual" && istDayOf(observedAt) !== todayIST;
 }
 
 function money(rate: number | string, unit: RateRow["unit"]): string {
@@ -114,7 +137,7 @@ async function RatesScreen() {
       .limit(10),
     supabase!
       .from("metal_rates")
-      .select("id, metal, purity, unit, rate, source, observed_at, delta_pct, approval_reason")
+              .select("id, metal, purity, unit, rate, source, provider, observed_at, delta_pct, approval_reason")
       .eq("approval_status", "pending")
       .order("observed_at", { ascending: false })
       .limit(20),
@@ -208,7 +231,7 @@ async function RatesScreen() {
             <table className="w-full min-w-[52rem] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-gold/40 text-left text-xs uppercase tracking-wide text-charcoal/70">
-                  <th className="py-2 pr-3">Observed</th>
+                  <th className="py-2 pr-3">Observed (IST)</th>
                   <th className="py-2 pr-3">Series</th>
                   <th className="py-2 pr-3">Value</th>
                   <th className="py-2 pr-3">Change</th>
@@ -220,7 +243,7 @@ async function RatesScreen() {
                 {pending.map((row) => (
                   <tr key={row.id} className="border-b border-gold/20 last:border-0 align-top">
                     <td className="py-2 pr-3 whitespace-nowrap">
-                      {new Date(row.observed_at).toLocaleString("en-IN")}
+                      {formatDateTime(row.observed_at) ?? "—"}
                     </td>
                     <td className="py-2 pr-3">
                       {row.metal === "gold" ? "Gold" : "Silver"} · {row.purity}
@@ -235,6 +258,14 @@ async function RatesScreen() {
                       {row.approval_reason ?? "Flagged by the plausibility check."}
                       <br />
                       <span>{row.source ?? "source not stated"}</span>
+                      {isOldManualRow(row.provider, row.observed_at, date) ? (
+                        <span className="mt-2 block">
+                          <StatusPill tone="warn">Not shown on site</StatusPill>
+                          <span className="mt-1 block">
+                            Older than today (IST). The site uses only today&rsquo;s shop entry.
+                          </span>
+                        </span>
+                      ) : null}
                     </td>
                     <td className="py-2">
                       <div className="flex flex-wrap gap-2">
@@ -337,7 +368,7 @@ async function RatesScreen() {
       </Panel>
 
       <Panel>
-        <PanelTitle hint="Only values that were really recorded are listed. Deleting a mistake removes it from the public chart too.">
+        <PanelTitle hint="Only values that were really recorded are listed. An entry dated before today (IST) is kept here but is not shown on the site. Deleting a mistake removes it from the public chart too.">
           Published readings
         </PanelTitle>
 
@@ -351,7 +382,7 @@ async function RatesScreen() {
             <table className="w-full min-w-[52rem] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-gold/40 text-left text-xs uppercase tracking-wide text-charcoal/70">
-                  <th className="py-2 pr-3">Observed</th>
+                  <th className="py-2 pr-3">Observed (IST)</th>
                   <th className="py-2 pr-3">Series</th>
                   <th className="py-2 pr-3">Value</th>
                   <th className="py-2 pr-3">Session</th>
@@ -365,7 +396,7 @@ async function RatesScreen() {
                 {rows.map((row) => (
                   <tr key={row.id} className="border-b border-gold/20 last:border-0 align-top">
                     <td className="py-2 pr-3 whitespace-nowrap">
-                      {new Date(row.observed_at).toLocaleString("en-IN")}
+                      {formatDateTime(row.observed_at) ?? "—"}
                     </td>
                     <td className="py-2 pr-3">
                       {row.metal === "gold" ? "Gold" : "Silver"} · {row.purity}
@@ -395,6 +426,14 @@ async function RatesScreen() {
                       >
                         {row.approval_status ?? "auto"}
                       </StatusPill>
+                      {isOldManualRow(row.provider, row.observed_at, date) ? (
+                        <span className="mt-1 block">
+                          <StatusPill tone="muted">Not shown on site</StatusPill>
+                          <span className="mt-1 block text-charcoal/70">
+                            Older than today (IST). The site uses only today&rsquo;s shop entry.
+                          </span>
+                        </span>
+                      ) : null}
                       {row.delta_pct === null || row.delta_pct === undefined ? null : (
                         <span className="mt-1 block text-charcoal/70">
                           {Number(row.delta_pct) > 0 ? "+" : ""}
@@ -435,7 +474,7 @@ async function RatesScreen() {
                   {log.status}
                 </StatusPill>
                 <span className="text-xs text-charcoal/70">
-                  {new Date(log.created_at).toLocaleString("en-IN")}
+                  {formatDateTime(log.created_at) ?? "—"}
                 </span>
                 <span className="text-charcoal/75">
                   {log.job}
