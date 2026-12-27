@@ -14,7 +14,13 @@
 
 import type { LocalizedText } from "@/lib/config";
 import manifest from "../../../public/media/manifest.json";
-import placeholderFile from "../../../public/media/stock/placeholder.svg";
+
+/**
+ * Neutral monogram tile, served from /public. Kept as a plain URL (not a
+ * bundled file import) so `tsc --noEmit` does not depend on next-env.d.ts,
+ * which is generated only when Next runs and is not committed.
+ */
+const PLACEHOLDER_SRC = "/media/stock/placeholder.svg";
 
 export type MediaCredit = {
   /** Library the file came from — "Wikimedia Commons", "Pexels", "Pixabay". */
@@ -56,8 +62,12 @@ const BY_KEY = new Map(MEDIA_ASSETS.map((asset) => [asset.key, asset]));
 const BY_SRC = new Map(MEDIA_ASSETS.map((asset) => [asset.src, asset]));
 
 /** Neutral monogram tile: what an unknown key renders instead of nothing. */
-export const FALLBACK_IMAGE: CatalogueImage = placeholderFile;
-export const FALLBACK_IMAGE_SRC = placeholderFile.src;
+export const FALLBACK_IMAGE: CatalogueImage = {
+  src: PLACEHOLDER_SRC,
+  width: 800,
+  height: 800,
+};
+export const FALLBACK_IMAGE_SRC = PLACEHOLDER_SRC;
 
 /** A path/URL the owner has supplied but the manifest does not describe. */
 const UNREGISTERED: Omit<CatalogueImage, "src"> = { width: 1200, height: 1500 };
