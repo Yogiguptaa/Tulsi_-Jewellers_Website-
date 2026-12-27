@@ -225,6 +225,9 @@ export async function ingestAll(
   const startedAt = Date.now();
   const observedAt = result.observedAt;
   const notes = result.notes ?? [];
+  // The feed that actually answered (the fail-over chain names it), so a row
+  // never claims to come from the chain rather than the source behind it.
+  const sourceName = result.sourceName?.trim() || provider.sourceName;
 
   // The provider's own timestamp, checked before anything is written.
   const timeVerdict = validateObservationTime(observedAt);
@@ -271,7 +274,7 @@ export async function ingestAll(
   // No database on this machine: write to the git-ignored local store instead,
   // with the same validation, dedupe and plausibility rules.
   if (!client) {
-    return ingestIntoLocalStore(accepted, rejected, provider, observedAt, notes);
+    return ingestIntoLocalStore(accepted, rejected, provider, observedAt, notes, sourceName);
   }
 
   let inserted = 0;
@@ -290,7 +293,7 @@ export async function ingestAll(
       .eq("purity", raw.purity)
       .eq("unit", raw.unit)
       .eq("observed_at", observedAt)
-      .eq("source", provider.sourceName)
+      .eq("source", sourceName)
       .limit(1);
 
     if (lookupError) {
@@ -313,7 +316,7 @@ export async function ingestAll(
       purity: raw.purity,
       unit: raw.unit,
       rate: raw.rate,
-      source: provider.sourceName,
+      source: sourceName,
       // Audit trail: a named feed ('metalsdev'), 'external' or 'manual'.
       provider: provider.recordAs ?? provider.kind,
       // A converted spot value is never presented as a published benchmark.
@@ -387,6 +390,7 @@ async function ingestIntoLocalStore(
   provider: RateProvider,
   observedAt: string,
   notes: string[],
+  sourceName: string,
 ): Promise<IngestSummary> {
   let inserted = 0;
   let duplicates = 0;
@@ -415,7 +419,7 @@ async function ingestIntoLocalStore(
       purity: raw.purity,
       unit: raw.unit,
       rate: raw.rate,
-      source: provider.sourceName,
+      source: sourceName,
       provider: provider.recordAs ?? provider.kind,
       rate_type: raw.rateType ?? (provider.kind === "manual" ? "manual" : "benchmark"),
       observed_at: observedAt,

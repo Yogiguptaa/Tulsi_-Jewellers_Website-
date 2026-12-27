@@ -279,6 +279,11 @@ export async function readRatesSnapshotNow(): Promise<RatesSnapshot> {
     if (error) throw new Error(error);
 
     if (rows.length === 0) {
+      // The store is connected but has no publishable row yet. Read the
+      // configured automatic feed so the board shows today's converted value
+      // instead of "being updated" until the first scheduled run stores one.
+      const live = await liveFeedSnapshot();
+      if (live) return live;
       return emptySnapshot(
         "Today's rate is being updated. Please call or WhatsApp us for the current rate.",
       );
@@ -286,6 +291,10 @@ export async function readRatesSnapshotNow(): Promise<RatesSnapshot> {
 
     return assembleSnapshot(rows);
   } catch {
+    // A store that cannot answer must not blank the rate board while the feed
+    // is working. The live snapshot carries its own source and timestamp.
+    const live = await liveFeedSnapshot();
+    if (live) return live;
     return emptySnapshot(
       "The rate store could not be reached just now, so no rate is displayed. Please try again shortly.",
     );
@@ -330,8 +339,9 @@ function assembleSnapshot(rows: MetalRateRow[]): RatesSnapshot {
           (row) =>
             row.rate_type === "spot_converted" ||
             row.provider === "metalsdev" ||
+            row.provider === "metalcharts" ||
             row.provider === "spot" ||
-            /spot/i.test(row.source ?? ""),
+            /spot|metalcharts|converted to INR/i.test(row.source ?? ""),
         )
         .map((row) => row.id),
     );

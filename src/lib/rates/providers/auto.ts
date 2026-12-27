@@ -49,12 +49,19 @@ export const AUTO_CHAIN_NOTE =
   "reference; these are indicative market rates, and Indian market rates can differ due to duty, " +
   "taxes and local premiums.";
 
+/** Printed to customers when the chain answers; names no feed that did not answer. */
+export const AUTO_CHAIN_CUSTOMER_NOTE =
+  "Source: international spot price converted to INR using a daily USD→INR reference rate. " +
+  "Indian market rates can differ due to duty, taxes and local premiums. Please confirm today's " +
+  "rate at the store.";
+
 export const autoProvider: RateProvider = {
   kind: "external",
   recordAs: "auto",
   sourceName: "Automatic market feed",
   label: "Automatic chain — MetalCharts → gold-api.com → Metals.Dev → COMEX",
   note: AUTO_CHAIN_NOTE,
+  customerNote: AUTO_CHAIN_CUSTOMER_NOTE,
   publication: "published",
   refreshMinutes: 1440,
   // Always "configured": gold-api.com and the COMEX fallback need no key.

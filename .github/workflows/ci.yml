@@ -11,11 +11,13 @@
 # Playwright, no axe, no Lighthouse), so this pipeline does not claim to run
 # them. What it does run is deterministic and offline: the guards, the Vitest
 # suite and the production build. The deployed pages are covered separately by
-# scripts/smoke-live.mjs and the uptime workflow, both over plain HTTP. Anything
-# that needs a real phone, a signed-in admin or a paid plan is listed in
-# QA_REPORT.md.
+# scripts/smoke-live.mjs over plain HTTP. Anything that needs a real phone, a
+# signed-in admin or a paid plan is listed in QA_REPORT.md.
 
 name: CI
+
+permissions:
+  contents: read
 
 on:
   push:

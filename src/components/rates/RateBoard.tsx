@@ -89,6 +89,13 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
     (line) => line.latest?.session === "AM" || line.latest?.session === "PM",
   );
 
+  // The MetalCharts link is required only when a MetalCharts value is shown.
+  const showsMetalCharts =
+    snapshot.spotConverted &&
+    [snapshot.providerLabel, ...snapshot.sources.map((source) => source.name)].some((name) =>
+      /metalcharts/i.test(name),
+    );
+
   const rows = snapshot.lines.map((line) => ({
     id: line.row.id,
     purityLabel: line.row.purityLabel,
@@ -390,8 +397,8 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
         <p>{RATE_DISCLAIMER}</p>
       </Notice>
 
-      {/* Attribution required by the free spot feed whenever its values are shown. */}
-      {snapshot.spotConverted ? (
+      {/* Attribution required when MetalCharts values are shown. */}
+      {showsMetalCharts ? (
         <p className="text-[11px] text-charcoal/60">
           {t("rates.spotSource")}{" "}
           <a

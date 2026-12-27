@@ -9,6 +9,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { autoProvider } from "../src/lib/rates/providers/auto";
+import { metalChartsProvider } from "../src/lib/rates/providers/metalCharts";
 import { clearFxCache, FX_CACHE_MS, usdToInr } from "../src/lib/rates/fx";
 
 const ENV_KEYS = [
@@ -189,7 +190,124 @@ describe("USD→INR reference", () => {
   });
 });
 
+const METALCHARTS_TODAY = {
+  success: true,
+  data: {
+    XAU: {
+      symbol: "XAU",
+      price: 3639.71747,
+      currency: "USD",
+      unit: "toz",
+      timestamp: "2026-12-27T08:47:21.399Z",
+      stale: false,
+    },
+    XAG: {
+      symbol: "XAG",
+      price: 42.45998,
+      currency: "USD",
+      unit: "toz",
+      timestamp: "2026-12-27T08:47:21.200Z",
+      stale: false,
+    },
+  },
+  count: 2,
+  source: "database",
+};
+
 describe("automatic feed chain", () => {
+  it("uses MetalCharts and converts USD per troy ounce to INR when its key is set", async () => {
+    process.env.METALCHARTS_API_KEY = "test-metalcharts-key";
+    const calls = stub([
+      ["metalcharts.org", () => json(METALCHARTS_TODAY)],
+      ...FRANKFURTER,
+    ]);
+
+    const result = await autoProvider.fetchLatest();
+    const fx = 92.5;
+    const goldPerGram = (3639.71747 * fx) / 31.1034768;
+    const silverPerGram = (42.45998 * fx) / 31.1034768;
+    const gold999 = result.rates.find((rate) => rate.metal === "gold" && rate.purity === "999");
+    const gold916 = result.rates.find((rate) => rate.metal === "gold" && rate.purity === "916");
+    const silver = result.rates.find((rate) => rate.metal === "silver" && rate.purity === "999");
+
+    expect(result.sourceName).toBe(metalChartsProvider.sourceName);
+    expect(result.currency).toBe("INR");
+    expect(result.rates).toHaveLength(6); // five gold purities + silver 999
+    expect(gold999?.rate).toBeCloseTo(Math.round(goldPerGram * 10 * 100) / 100, 2);
+    expect(gold916?.rate).toBeCloseTo(Math.round(((goldPerGram * 916) / 999) * 10 * 100) / 100, 2);
+    expect(silver?.rate).toBeCloseTo(Math.round(silverPerGram * 1000 * 100) / 100, 2);
+    // The older of the two provider timestamps is the observation time.
+    expect(result.observedAt).toBe("2026-12-27T08:47:21.200Z");
+    expect(result.notes.join(" ")).toContain("USD→INR 92.5");
+    expect(result.notes.join(" ")).toContain("XAU $3639.71747/toz");
+    expect(result.rates.every((rate) => rate.rateType === "spot_converted")).toBe(true);
+    // The customer note must not name a feed that did not answer.
+    expect(autoProvider.customerNote).toContain("international spot price converted to INR");
+    expect(autoProvider.customerNote).not.toMatch(/metals\.dev|metalcharts/i);
+    expect(calls.some((url) => url.includes("api.metalcharts.org/v1/prices"))).toBe(true);
+    expect(calls.some((url) => url.includes("frankfurter"))).toBe(true);
+  });
+
+  it("sends the MetalCharts key as a Bearer header on the server", async () => {
+    process.env.METALCHARTS_API_KEY = "test-metalcharts-key";
+    let authorization = "";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.includes("metalcharts.org")) {
+          authorization = new Headers(init?.headers).get("authorization") ?? "";
+          return Promise.resolve(json(METALCHARTS_TODAY));
+        }
+        if (url.includes("frankfurter")) {
+          return Promise.resolve(json({ base: "USD", rates: { INR: 92.5 } }));
+        }
+        return Promise.reject(new TypeError(`unexpected fetch: ${url}`));
+      }),
+    );
+
+    const result = await metalChartsProvider.fetchLatest();
+    expect(authorization).toBe("Bearer test-metalcharts-key");
+    expect(result.rates).toHaveLength(6);
+  });
+
+  it("refuses a MetalCharts quote that is not USD per troy ounce", async () => {
+    process.env.METALCHARTS_API_KEY = "test-metalcharts-key";
+    stub([
+      [
+        "metalcharts.org",
+        () =>
+          json({
+            success: true,
+            data: {
+              XAU: {
+                price: 3639.71747,
+                currency: "EUR",
+                unit: "toz",
+                timestamp: "2026-12-27T08:47:21.399Z",
+              },
+            },
+          }),
+      ],
+      ...FRANKFURTER,
+    ]);
+
+    await expect(metalChartsProvider.fetchLatest()).rejects.toThrow(/not USD/);
+  });
+
+  it("falls over to gold-api.com when MetalCharts refuses the key", async () => {
+    process.env.METALCHARTS_API_KEY = "bad-key";
+    stub([
+      ["metalcharts.org", () => new Response("unauthorized", { status: 401 })],
+      ...GOLD_API,
+    ]);
+
+    const result = await autoProvider.fetchLatest();
+    expect(result.rates).toHaveLength(6);
+    expect(result.sourceName).toBe("International spot market (converted to INR)");
+    expect(result.notes.join(" ")).toContain("did not answer");
+  });
+
   it("uses the key-less gold-api.com feed when no key is set", async () => {
     stub(GOLD_API);
 

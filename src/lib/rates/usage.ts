@@ -1,8 +1,8 @@
 /**
  * rates/usage.ts — monthly API-call accounting for the automatic feed.
  *
- * The free Metals.Dev plan allows 100 requests a month. A daily run spends ~30,
- * but a retry storm or a manual "Run now" must never be able to exhaust the
+ * The MetalCharts free plan allows 1,000 requests a month. A daily run spends
+ * ~30, but a retry storm or a manual "Run now" must never be able to exhaust the
  * quota silently, so every call is reserved here BEFORE it is made and the job
  * stops at 90% of `RATE_API_MONTHLY_LIMIT`.
  *
@@ -15,7 +15,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { localHasRecent, localHasToday, readLocalUsage, reserveLocalCall } from "./localStore";
 
-export const DEFAULT_MONTHLY_LIMIT = 100;
+export const DEFAULT_MONTHLY_LIMIT = 1000;
 /** Stop before the last 10% is spent, so a retry can never hit the hard cap. */
 export const USAGE_STOP_RATIO = 0.9;
 

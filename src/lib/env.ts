@@ -82,9 +82,17 @@ export function inspectEnv(env: EnvLike = process.env): EnvReport {
   return { ok: problems.length === 0, problems };
 }
 
+function realSupabaseValue(value: string | undefined): boolean {
+  const trimmed = value?.trim();
+  if (!trimmed) return false;
+  return !(/^your[_-]/i.test(trimmed) || /yours?_project_ref|your_anon_key|changeme/i.test(trimmed));
+}
+
 /** True when the site runs entirely from its bundled data (no database attached). */
 export function isDatabaseConfigured(env: EnvLike = process.env): boolean {
-  return Boolean(env.NEXT_PUBLIC_SUPABASE_URL?.trim() && env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim());
+  return Boolean(
+    realSupabaseValue(env.NEXT_PUBLIC_SUPABASE_URL) && realSupabaseValue(env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+  );
 }
 
 /** True when the scheduled rate job can authenticate against this deployment. */

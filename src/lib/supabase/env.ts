@@ -7,19 +7,25 @@
  *   credentials yet). Callers get `null` and fall back.
  */
 
-/** True once NEXT_PUBLIC_SUPABASE_URL + ANON_KEY are both present. */
+/** Template values such as YOUR_PROJECT_REF must never look like a real project. */
+function usable(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  if (/^your[_-]/i.test(trimmed) || /yours?_project_ref|your_anon_key|changeme/i.test(trimmed)) return null;
+  return trimmed;
+}
+
+/** True once NEXT_PUBLIC_SUPABASE_URL + ANON_KEY are both present and real. */
 export function isSupabaseConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  );
+  return Boolean(usable(process.env.NEXT_PUBLIC_SUPABASE_URL) && usable(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY));
 }
 
 export function supabaseUrl(): string | null {
-  return process.env.NEXT_PUBLIC_SUPABASE_URL ?? null;
+  return usable(process.env.NEXT_PUBLIC_SUPABASE_URL);
 }
 
 export function supabaseAnonKey(): string | null {
-  return process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? null;
+  return usable(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 }
 
 // NOTE: SUPABASE_SERVICE_ROLE_KEY is deliberately NOT read here — this module

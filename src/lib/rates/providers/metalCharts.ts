@@ -7,11 +7,15 @@
  *   {
  *     "success": true,
  *     "data": {
- *       "XAU": { "symbol": "XAU", "price": 4286.24, "timestamp": "2026-10-18T…Z", "stale": false },
- *       "XAG": { "symbol": "XAG", "price": 64.30,  "timestamp": "2026-10-18T…Z" }
+ *       "XAU": { "symbol": "XAU", "price": 3639.72, "currency": "USD", "unit": "toz",
+ *                "timestamp": "2026-12-27T08:47:21.399Z", "stale": false },
+ *       "XAG": { "symbol": "XAG", "price": 42.46, "currency": "USD", "unit": "toz",
+ *                "timestamp": "2026-12-27T08:47:21.200Z", "stale": false }
  *     }
  *   }
- * Prices are USD per troy ounce. We convert with a documented daily USD→INR
+ * Prices are USD per troy ounce. The response is checked for USD and troy
+ * ounces before any conversion, so a quote in another currency or unit is
+ * refused instead of being printed as a wrong rupee rate. We convert with a documented daily USD→INR
  * reference rate (Frankfurter, no key) or the owner's RATE_USD_INR override:
  *   INR per gram = USD/toz × USD→INR ÷ 31.1034768
  *
@@ -50,7 +54,41 @@ const GOLD_PURITIES: ReadonlyArray<{ fineness: number; purity: string }> = [
 ];
 
 function readKey(): string {
-  return (process.env.RATE_API_KEY ?? process.env.METALCHARTS_API_KEY ?? "").trim();
+  return (
+    process.env.METALCHARTS_API_KEY?.trim() ||
+    process.env.RATE_API_KEY?.trim() ||
+    ""
+  );
+}
+
+const TROY_OUNCE_UNITS = new Set(["toz", "oz", "troy_ounce", "troy ounce"]);
+
+type MetalQuote = { usd: number; at: string | null };
+
+/** Read one MetalCharts entry and refuse a wrong currency, unit or stale value. */
+function readQuote(data: Record<string, unknown>, symbol: string, metal: string): MetalQuote | null {
+  const entry = data[symbol];
+  if (entry === undefined || entry === null) return null;
+  const quote = asRecord(entry, `The MetalCharts ${symbol} entry was not an object.`);
+  const price = readNumber(quote, "price");
+  if (price === null || !(price > 0)) return null;
+
+  const currency = typeof quote.currency === "string" ? quote.currency.trim().toUpperCase() : "";
+  if (currency !== "USD") {
+    throw new Error(
+      `MetalCharts quoted ${metal} in ${currency || "an unstated currency"}, not USD, so nothing was stored.`,
+    );
+  }
+  const unit = typeof quote.unit === "string" ? quote.unit.trim().toLowerCase() : "";
+  if (!TROY_OUNCE_UNITS.has(unit)) {
+    throw new Error(
+      `MetalCharts quoted ${metal} per ${unit || "an unstated unit"}, not per troy ounce, so nothing was stored.`,
+    );
+  }
+  if (quote.stale === true) return null;
+
+  const at = typeof quote.timestamp === "string" ? quote.timestamp : null;
+  return { usd: price, at };
 }
 
 function endpoint(): string {
@@ -94,18 +132,15 @@ function mapPayload(
   }
 
   const data = asRecord(body.data, "The provider response had no `data` object.");
-  const gold = asRecord(data.XAU ?? {}, "no XAU entry");
-  const silver = asRecord(data.XAG ?? {}, "no XAG entry");
-
-  const goldUsd = readNumber(gold, "price");
-  const silverUsd = readNumber(silver, "price");
-  if ((goldUsd === null || !(goldUsd > 0)) && (silverUsd === null || !(silverUsd > 0))) {
-    throw new Error("The provider response contained neither a gold nor a silver value.");
+  const gold = readQuote(data, "XAU", "gold");
+  const silver = readQuote(data, "XAG", "silver");
+  if (!gold && !silver) {
+    throw new Error(
+      "The provider response contained neither a usable gold nor a usable silver value (missing, stale or not USD per troy ounce).",
+    );
   }
 
-  const goldTime = typeof gold.timestamp === "string" ? gold.timestamp : null;
-  const silverTime = typeof silver.timestamp === "string" ? silver.timestamp : null;
-  const times = [goldTime, silverTime].filter(
+  const times = [gold?.at, silver?.at].filter(
     (value): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value)),
   );
   if (times.length === 0) {
@@ -117,12 +152,19 @@ function mapPayload(
   const observedAt = times.sort()[0];
 
   const rates: RawRate[] = [];
+  const usdSummary = [
+    gold ? `XAU $${gold.usd}/toz` : null,
+    silver ? `XAG $${silver.usd}/toz` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
   const notes = [
-    `Converted from USD per troy ounce using ${fx.source} (USD→INR ${fx.rate}). ` +
+    `MetalCharts spot: ${usdSummary}. Converted using ${fx.source} (USD→INR ${fx.rate}). ` +
       "Converted spot price — not the IBJA benchmark.",
   ];
 
-  if (goldUsd !== null && goldUsd > 0) {
+  if (gold) {
+    const goldUsd = gold.usd;
     const perGram = inrPerGram(goldUsd * fx.rate, "toz");
     if (perGram === null) throw new Error("The provider's unit could not be converted.");
     for (const { fineness, purity } of GOLD_PURITIES) {
@@ -138,7 +180,8 @@ function mapPayload(
     }
   }
 
-  if (silverUsd !== null && silverUsd > 0) {
+  if (silver) {
+    const silverUsd = silver.usd;
     const perGram = inrPerGram(silverUsd * fx.rate, "toz");
     if (perGram === null) throw new Error("The provider's unit could not be converted.");
     rates.push({
@@ -158,7 +201,7 @@ function mapPayload(
 export const metalChartsProvider: RateProvider = {
   kind: "external",
   recordAs: "metalcharts",
-  sourceName: "International spot market (converted to INR)",
+  sourceName: "MetalCharts spot market (converted to INR)",
   label: "MetalCharts — automatic daily spot price",
   note:
     "Fetches international spot prices once a day, converts USD per troy ounce to INR with a daily " +
@@ -175,7 +218,7 @@ export const metalChartsProvider: RateProvider = {
       throw new Error("A rate provider may only be called from the server.");
     }
     const key = readKey();
-    if (!key) throw new Error("RATE_API_KEY is not set, so the automatic feed cannot run.");
+    if (!key) throw new Error("METALCHARTS_API_KEY is not set, so the automatic feed cannot run.");
 
     const payload = await fetchJsonWithRetry(endpoint(), { Authorization: `Bearer ${key}` });
     const fx = await usdToInr();
@@ -198,7 +241,7 @@ export const metalChartsMapper: RateMapper = {
     { metal: "silver", purity: "999", field: "XAG.price" },
   ],
   assumptions: [
-    "Spot prices are USD per troy ounce.",
+    "Spot prices are USD per troy ounce; the response must say USD and toz.",
     "INR conversion uses the daily Frankfurter reference rate unless RATE_USD_INR is set.",
   ],
   request: (config) => ({

@@ -3,8 +3,11 @@
  *
  * AUTHENTICATION: requires `Authorization: Bearer $CRON_SECRET` (or `?secret=`
  * for schedulers that cannot send headers). Without a configured secret the
- * endpoint returns 503 and refuses to run, so it is never an open write path.
- * Every response is status/counts/reasons only — the API key is never echoed.
+ * endpoint refuses to run and reports that in the body, so it is never an open
+ * write path. An upstream failure also returns HTTP 200 with `ok: false` and the
+ * reason in the body: a scheduler must not receive a 5xx for a bad upstream day,
+ * and the last verified rate stays on the site. Every response is
+ * status/counts/reasons only — the API key is never echoed.
  *
  * BEHAVIOUR (see src/lib/rates/run.ts)
  *  • RATE_PROVIDER=metalsdev + METALS_DEV_API_KEY fetches one Metals.Dev
@@ -42,16 +45,19 @@ function authorised(request: Request): boolean {
 async function run(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
-    return NextResponse.json(
-      { ok: false, skipped: true, message: "CRON_SECRET is not configured; the job refuses to run." },
-      { status: 503 },
-    );
+    return NextResponse.json({
+      ok: false,
+      skipped: true,
+      message: "CRON_SECRET is not configured; the job refuses to run.",
+    });
   }
   if (!authorised(request)) {
     return NextResponse.json({ ok: false, message: "Unauthorised." }, { status: 401 });
   }
   const summary = await runRateJob();
-  return NextResponse.json(summary, { status: summary.ok ? 200 : 502 });
+  // Upstream trouble is reported in the body, never as a 5xx: the scheduler
+  // stays green and the storefront keeps the last verified rate.
+  return NextResponse.json(summary, { status: 200 });
 }
 
 export async function GET(request: Request) {
