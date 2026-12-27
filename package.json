@@ -20,6 +20,7 @@
     "check:media": "node scripts/check-media.mjs",
     "test": "node scripts/check-placeholders.mjs && node scripts/check-customer-copy.mjs && node scripts/check-media.mjs && node scripts/import-products.mjs --check && node ./node_modules/vitest/vitest.mjs run",
     "test:unit": "node ./node_modules/vitest/vitest.mjs run",
+    "test:e2e": "node ./node_modules/@playwright/test/cli.js test",
     "test:live": "node scripts/smoke-live.mjs",
     "test:local": "node scripts/smoke-live.mjs http://localhost:3000",
     "check:rates": "node scripts/check-rate-provider.mjs",
@@ -41,6 +42,7 @@
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "1.20.12",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
