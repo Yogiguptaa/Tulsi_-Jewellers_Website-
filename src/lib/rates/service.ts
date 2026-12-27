@@ -1,9 +1,9 @@
 /**
  * rates/service.ts — SERVER-ONLY reads of the stored rates.
  *
- * Produces a `RatesSnapshot` for the rates page, the homepage ticker and the
- * history page. It never invents a value: when no observation exists the status
- * is `unavailable` and the UI says so.
+ * Produces a `RatesSnapshot` for the rates page and the homepage ticker. It
+ * never invents a value and never shows an old one as current: when no fresh
+ * observation exists the status is `unavailable` and the UI says so.
  */
 
 import { cacheLife, cacheTag } from "next/cache";
@@ -128,17 +128,8 @@ function toObservation(row: MetalRateRow): RateObservation {
 const LIVE_FALLBACK_TTL_MS = 15 * 60_000;
 /** A failure is retried sooner than a success, so one bad minute is not 15. */
 const LIVE_FALLBACK_ERROR_TTL_MS = 60_000;
-/**
- * How long an already-fetched value may keep being shown when every feed fails.
- * A shop's board going blank because a third-party endpoint had a bad night is
- * worse than showing the rate it verified an hour ago with its own timestamp and
- * "please confirm today's rate at the store" — which is exactly what this does.
- */
-const LAST_GOOD_MAX_AGE_MS = 24 * 3_600_000;
-
 const liveCache = globalThis as typeof globalThis & {
   __tulsiLiveRates?: { at: number; ttl: number; snapshot: RatesSnapshot | null };
-  __tulsiLastGoodRates?: { at: number; snapshot: RatesSnapshot };
 };
 
 /** One provider call, turned into the same row shape the database stores. */
@@ -204,20 +195,8 @@ async function liveFeedSnapshot(): Promise<RatesSnapshot | null> {
     snapshot = { ...snapshot, customerNote: marketFallbackProvider.customerNote ?? snapshot.customerNote };
   }
 
-  if (snapshot) {
-    liveCache.__tulsiLastGoodRates = { snapshot, at: Date.now() };
-  } else {
-    const lastGood = liveCache.__tulsiLastGoodRates;
-    if (lastGood && Date.now() - lastGood.at < LAST_GOOD_MAX_AGE_MS) {
-      const when = lastGood.snapshot.asOf ? formatDateTime(lastGood.snapshot.asOf, "en") : null;
-      snapshot = {
-        ...lastGood.snapshot,
-        status: "stale",
-        generatedAt: new Date().toISOString(),
-        notice: `Showing the last rate we could verify${when ? ` at ${when}` : ""}. Please confirm today's rate at the store.`,
-      };
-    }
-  }
+  // Never reuse an older value when every feed fails: the board shows the
+  // honest "being updated" message instead of yesterday's rate.
 
   liveCache.__tulsiLiveRates = {
     at: Date.now(),
@@ -275,8 +254,13 @@ export async function readRatesSnapshotNow(): Promise<RatesSnapshot> {
   }
 
   try {
-    const { rows, error } = await readPublishedRows(supabase);
+    const { rows: stored, error } = await readPublishedRows(supabase);
     if (error) throw new Error(error);
+    // Old stored rows must not appear as today's rate: only fresh rows count.
+    const maxAgeMs = STALE_AFTER_HOURS * 3_600_000;
+    const rows = stored.filter(
+      (row) => Date.now() - Date.parse(row.observed_at) <= maxAgeMs,
+    );
 
     if (rows.length === 0) {
       // The store is connected but has no publishable row yet. Read the
@@ -346,37 +330,22 @@ function assembleSnapshot(rows: MetalRateRow[]): RatesSnapshot {
         .map((row) => row.id),
     );
 
-    // Group per series, newest first. A few entries are kept per series so the
-    // change can be measured against the previous DAY rather than against the
-    // last fetch a few minutes ago.
-    const bySeries = new Map<string, RateObservation[]>();
+    // The newest observation per series is the only public value. No previous
+    // day comparison or history is shown on the site.
+    const bySeries = new Map<string, RateObservation>();
     for (const observation of observations) {
       const key = `${observation.metal}:${observation.purity}:${observation.unit}`;
-      const list = bySeries.get(key) ?? [];
-      if (list.length < 30) list.push(observation);
-      bySeries.set(key, list);
+      if (!bySeries.has(key)) bySeries.set(key, observation);
     }
 
     const lines: RateLine[] = RATE_ROWS.map((row) => {
-      const series = bySeries.get(`${row.metal}:${row.fineness}:${row.unit}`) ?? [];
-      const latest = series[0] ?? null;
-      // "Change" means since the last business day, which is what a customer
-      // reads it as. Comparing two fetches minutes apart would show a pointless
-      // ±₹30 move that is not a day's movement at all.
-      const latestDay = latest ? istDay(latest.observedAt) : null;
-      const previous =
-        latest && latestDay
-          ? (series.find((entry) => entry !== latest && istDay(entry.observedAt) < latestDay) ?? null)
-          : null;
-      const deltaAbs = latest && previous ? latest.rate - previous.rate : null;
-      const deltaPct =
-        latest && previous && previous.rate > 0 ? ((latest.rate - previous.rate) / previous.rate) * 100 : null;
+      const latest = bySeries.get(`${row.metal}:${row.fineness}:${row.unit}`) ?? null;
       return {
         row: { ...row, purityLabel: row.purityLabel },
         latest,
-        previous,
-        deltaAbs,
-        deltaPct,
+        previous: null,
+        deltaAbs: null,
+        deltaPct: null,
         manualOverride: latest ? shopRateIds.has(latest.id) : false,
       };
     });
@@ -467,101 +436,6 @@ export async function getRatesSnapshot(): Promise<RatesSnapshot> {
   cacheLife("minutes");
   cacheTag("rates");
   return readRatesSnapshotNow();
-}
-
-/** Daily closing (latest per day) history for the chart and table. */
-export async function getRateHistory(days: number): Promise<{
-  available: boolean;
-  rows: { date: string; values: Record<string, number> }[];
-  series: { key: string; label: string }[];
-}> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("rates");
-
-  const series = [
-    { key: "gold:999:INR_PER_10_GRAM", label: "Gold 999 / 24K (10 g)" },
-    { key: "gold:916:INR_PER_10_GRAM", label: "Gold 916 / 22K (10 g)" },
-    { key: "gold:750:INR_PER_10_GRAM", label: "Gold 750 / 18K (10 g)" },
-    { key: "gold:585:INR_PER_10_GRAM", label: "Gold 585 / 14K (10 g)" },
-    { key: "silver:999:INR_PER_KG", label: "Silver 999 (kg)" },
-  ];
-
-  const supabase = publicSupabase();
-  const since = new Date(Date.now() - days * 24 * 3_600_000).toISOString();
-
-  if (!supabase) {
-    if (!localStoreAvailable()) return { available: false, rows: [], series };
-    const local = (await readLocalRows(5000)).filter((row) => Date.parse(row.observed_at) >= Date.parse(since));
-    return historyFromRows(local, series);
-  }
-
-  try {
-    // Only publishable rows reach the chart, so a value held back for approval
-    // can never appear on a public graph before a human has seen it.
-    const columns = "metal, purity, unit, rate, observed_at";
-    const filtered = await supabase
-      .from("metal_rates")
-      .select(columns)
-      .in("approval_status", ["auto", "approved"])
-      .gte("observed_at", since)
-      .order("observed_at", { ascending: true })
-      .limit(2000);
-
-    let { data, error } = filtered;
-    if (error && /approval_status|does not exist|schema cache/i.test(error.message)) {
-      // Same tolerance as the current-rate read: without the Stage 11 migration
-      // no row can be pending, so the unfiltered read leaks nothing.
-      const fallback = await supabase
-        .from("metal_rates")
-        .select(columns)
-        .gte("observed_at", since)
-        .order("observed_at", { ascending: true })
-        .limit(2000);
-      data = fallback.data;
-      error = fallback.error;
-    }
-
-    if (error) throw error;
-    const rows = (data ?? []) as unknown as Pick<MetalRateRow, "metal" | "purity" | "unit" | "rate" | "observed_at">[];
-    return historyFromRows(rows, series);
-  } catch {
-    return { available: false, rows: [], series };
-  }
-}
-
-/** One closing value per IST business day, for the chart. */
-function historyFromRows(
-  rows: ReadonlyArray<Pick<MetalRateRow, "metal" | "purity" | "unit" | "rate" | "observed_at">>,
-  series: { key: string; label: string }[],
-): {
-  available: boolean;
-  rows: { date: string; values: Record<string, number> }[];
-  series: { key: string; label: string }[];
-} {
-  if (rows.length === 0) return { available: false, rows: [], series };
-
-  // Oldest first, so the last observation of each day wins however the caller
-  // ordered its rows (the local store keeps them newest first).
-  const chronological = [...rows].sort(
-    (a, b) => Date.parse(a.observed_at) - Date.parse(b.observed_at),
-  );
-  const byDate = new Map<string, Record<string, number>>();
-  for (const row of chronological) {
-    const date = istDay(row.observed_at);
-    const bucket = byDate.get(date) ?? {};
-    bucket[`${row.metal}:${row.purity}:${row.unit}`] =
-      typeof row.rate === "number" ? row.rate : Number(row.rate);
-    byDate.set(date, bucket);
-  }
-
-  return {
-    available: true,
-    rows: Array.from(byDate.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, values]) => ({ date, values })),
-    series,
-  };
 }
 
 export type PublicPricingRule = {

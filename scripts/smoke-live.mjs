@@ -41,7 +41,6 @@ const MAIN_PAGES = new Set([
   "/designs",
   "/rates",
   "/rates/calculator",
-  "/rates/history",
   "/gold-saving-scheme",
   "/gems",
   "/visit-us",

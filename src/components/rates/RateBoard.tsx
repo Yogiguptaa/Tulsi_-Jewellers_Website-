@@ -23,7 +23,6 @@ import {
   STATUS_LABEL,
   ageLabel,
   formatDateTime,
-  formatDelta,
   formatINR,
   formatRate,
   formatTimeIST,
@@ -103,13 +102,6 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
       line.row.unit === "INR_PER_10_GRAM" ? t("rates.unitPer10g") : t("rates.unitPerKg"),
     value: formatRate(line.latest?.rate ?? null, line.row.unit),
     source: line.latest?.source ?? null,
-    delta: formatDelta(line.deltaAbs, line.deltaPct),
-    deltaTone:
-      (line.deltaAbs ?? 0) > 0
-        ? "text-emerald-600"
-        : (line.deltaAbs ?? 0) < 0
-          ? "text-maroon"
-          : "text-charcoal/70",
     session: line.latest ? sessionLabel(line.latest.session, lang) : "—",
     observedAt: line.latest ? formatDateTime(line.latest.observedAt, lang) : "—",
     // Today's entry from the showroom wins over the automatic feed, and says
@@ -282,12 +274,6 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
               <p className="text-[11px] font-medium text-maroon">{row.shopRate}</p>
             ) : null}
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-charcoal/70">
-              {row.delta ? (
-                <div className="flex gap-1">
-                  <dt>{t("rates.change")}:</dt>
-                  <dd className={row.deltaTone}>{row.delta}</dd>
-                </div>
-              ) : null}
               {hasSession ? (
                 <div className="flex gap-1">
                   <dt>{t("rates.session")}:</dt>
@@ -332,9 +318,6 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
               <th scope="col" className="px-4 py-3 font-semibold">
                 {t("common.price")}
               </th>
-              <th scope="col" className="px-4 py-3 font-semibold">
-                {t("rates.change")}
-              </th>
               {hasSession ? (
                 <th scope="col" className="px-4 py-3 font-semibold">
                   {t("rates.session")}
@@ -368,13 +351,6 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
                       {row.shopRate}
                     </span>
                   ) : null}
-                </td>
-                <td className="px-4 py-3">
-                  {row.delta ? (
-                    <span className={row.deltaTone}>{row.delta}</span>
-                  ) : (
-                    <span className="text-charcoal/70">—</span>
-                  )}
                 </td>
                 {hasSession ? (
                   <td className="px-4 py-3 text-charcoal/75">{row.session}</td>

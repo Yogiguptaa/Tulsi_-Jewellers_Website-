@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Minus, RefreshCw, TrendingUp } from "lucide-react";
+import { AlertTriangle, RefreshCw, TrendingUp } from "lucide-react";
 import { CONTACT, ROUTES, telDisplay, telHref, whatsappHref } from "@/lib/config";
 import { ageLabel, formatINR, formatDateTime, formatTimeIST } from "@/lib/rates/format";
 import type { ApiRateLine, ApiRatesPayload } from "@/lib/rates/api-payload";
@@ -118,7 +118,6 @@ export default function RateTicker({ initial = null }: { initial?: ApiRatesPaylo
                           })}
                         </span>
                       ) : null}
-                      <DeltaBadge abs={line.deltaAbs} label={`${line.deltaAbs ?? 0}`} />
                     </>
                   )}
                 </dd>
@@ -203,28 +202,5 @@ export default function RateTicker({ initial = null }: { initial?: ApiRatesPaylo
         </p>
       ) : null}
     </div>
-  );
-}
-
-/**
- * Small up / down / flat indicator for the change against the previous value.
- * Renders nothing when there is no previous observation to compare with, so a
- * first-ever rate never pretends to have moved.
- */
-export function DeltaBadge({ abs, label }: { abs: number | null; label?: string }) {
-  if (abs === null) return null;
-  const direction = abs > 0 ? "up" : abs < 0 ? "down" : "flat";
-  const Icon = direction === "up" ? ArrowUpRight : direction === "down" ? ArrowDownRight : Minus;
-  const tone =
-    direction === "up"
-      ? "text-emerald-600"
-      : direction === "down"
-        ? "text-maroon"
-        : "text-charcoal/70";
-  return (
-    <span className={`inline-flex items-center gap-0.5 text-[11px] ${tone}`} title={label}>
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      {formatINR(Math.abs(abs))}
-    </span>
   );
 }

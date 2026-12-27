@@ -19,7 +19,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl(ROUTES.collections), changeFrequency: "weekly", priority: 0.9 },
     { url: absoluteUrl(ROUTES.designs), changeFrequency: "monthly", priority: 0.85 },
     { url: absoluteUrl(ROUTES.rates), changeFrequency: "daily", priority: 0.9 },
-    { url: absoluteUrl("/rates/history"), changeFrequency: "weekly", priority: 0.6 },
     { url: absoluteUrl("/rates/calculator"), changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl(ROUTES.gems), changeFrequency: "monthly", priority: 0.8 },
     { url: absoluteUrl(ROUTES.scheme), changeFrequency: "monthly", priority: 0.8 },

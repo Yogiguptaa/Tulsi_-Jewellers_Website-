@@ -248,7 +248,7 @@ export async function saveManualRates(
       duration_ms: null,
     });
 
-    publish(["/admin", "/admin/rates", "/rates", "/rates/history", "/"], ["rates"]);
+    publish(["/admin", "/admin/rates", "/rates", "/"], ["rates"]);
     const note = logError
       ? " The audit-log entry could not be written — run supabase/migrations/2026-10-11_stage-8_admin_audit_log.sql."
       : "";
@@ -355,7 +355,7 @@ async function reviewRate(
       duration_ms: null,
     });
 
-    publish(["/admin", "/admin/rates", "/rates", "/rates/history", "/"], ["rates"]);
+    publish(["/admin", "/admin/rates", "/rates", "/"], ["rates"]);
     const note = logError ? " (The audit-log entry could not be written.)" : "";
     return ok(
       decision === "approved"
@@ -396,7 +396,7 @@ export async function deleteRate(
       duration_ms: null,
     });
 
-    publish(["/admin/rates", "/rates", "/rates/history", "/"], ["rates"]);
+    publish(["/admin/rates", "/rates", "/"], ["rates"]);
     return ok(
       logError
         ? "Rate removed (the audit-log entry could not be written)."
