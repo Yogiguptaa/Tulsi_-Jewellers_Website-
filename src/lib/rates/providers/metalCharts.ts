@@ -32,6 +32,7 @@
  * The key is read on the server only, never logged, never returned.
  */
 
+import { RATE_DISCLAIMER } from "@/lib/config";
 import { inrPerGram, type ProviderFetchResult, type RateMapper, type RawRate } from "../mappers/types";
 import { fetchJsonWithRetry, usdToInr } from "../fx";
 import type { RateProvider } from "../providers";
@@ -39,10 +40,8 @@ import type { RateProvider } from "../providers";
 export const METALCHARTS_HOST = "api.metalcharts.org";
 export const METALCHARTS_ENDPOINT = "https://api.metalcharts.org/v1/prices";
 
-/** Required wording beside converted spot values. */
-export const METALCHARTS_NOTE =
-  "Source: MetalCharts international spot price converted to INR. Indian market rates can differ " +
-  "due to duty, taxes and local premiums. Please confirm today's rate at the store.";
+/** The only customer note printed beside the rates. */
+export const METALCHARTS_NOTE = RATE_DISCLAIMER;
 
 const PURE_FINENESS = 999;
 const GOLD_PURITIES: ReadonlyArray<{ fineness: number; purity: string }> = [

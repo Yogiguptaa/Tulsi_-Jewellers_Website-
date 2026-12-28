@@ -15,6 +15,7 @@ import { clearFxCache, FX_CACHE_MS, usdToInr } from "../src/lib/rates/fx";
 const ENV_KEYS = [
   "RATE_API_KEY",
   "METALCHARTS_API_KEY",
+  "API_NINJAS_API_KEY",
   "METALS_DEV_API_KEY",
   "RATE_INDIAN_MARKET_PCT",
   "RATE_USD_INR",
@@ -166,7 +167,7 @@ describe("USD→INR reference", () => {
     await expect(usdToInr()).rejects.toThrow(/was not converted/);
   });
 
-  it("reuses one value for six hours instead of calling again", async () => {
+  it("reuses one value for one hour instead of calling again", async () => {
     const calls = stub(FRANKFURTER);
 
     await usdToInr();
@@ -175,8 +176,34 @@ describe("USD→INR reference", () => {
 
     expect(second.rate).toBe(92.5);
     expect(calls.length).toBe(before);
-    expect(second.source).toContain("cached up to six hours");
-    expect(FX_CACHE_MS).toBe(6 * 60 * 60 * 1000);
+    expect(second.source).toContain("cached up to one hour");
+    expect(FX_CACHE_MS).toBe(60 * 60 * 1000);
+  });
+
+  it("uses the API-Ninjas currency converter first when its key is set", async () => {
+    process.env.API_NINJAS_API_KEY = "test-ninjas-key";
+    const calls = stub([
+      [
+        "api-ninjas.com/v1/convertcurrency",
+        () =>
+          json({
+            new_amount: 92.86,
+            new_currency: "INR",
+            old_currency: "USD",
+            old_amount: 1.0,
+            timestamp: 1798416227,
+          }),
+      ],
+      ...FRANKFURTER,
+    ]);
+
+    const fx = await usdToInr();
+    expect(fx.rate).toBe(92.86);
+    expect(fx.source).toContain("API-Ninjas");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("api-ninjas.com/v1/convertcurrency");
+    expect(calls[0]).toContain("have=USD");
+    expect(calls[0]).toContain("want=INR");
   });
 
   it("prefers an owner-set RATE_USD_INR and never calls the network", async () => {
@@ -241,9 +268,11 @@ describe("automatic feed chain", () => {
     expect(result.notes.join(" ")).toContain("USD→INR 92.5");
     expect(result.notes.join(" ")).toContain("XAU $3639.71747/toz");
     expect(result.rates.every((rate) => rate.rateType === "spot_converted")).toBe(true);
-    // The customer note must not name a feed that did not answer.
-    expect(autoProvider.customerNote).toContain("international spot price converted to INR");
-    expect(autoProvider.customerNote).not.toMatch(/metals\.dev|metalcharts/i);
+    // The only customer note is the short fixed-rate disclaimer.
+    expect(autoProvider.customerNote).toBe(
+      "These rates are not fixed. Please verify at the store.",
+    );
+    expect(autoProvider.customerNote).not.toMatch(/metals\.dev|metalcharts|currency/i);
     expect(calls.some((url) => url.includes("api.metalcharts.org/v1/prices"))).toBe(true);
     expect(calls.some((url) => url.includes("frankfurter"))).toBe(true);
   });

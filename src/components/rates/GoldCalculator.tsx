@@ -2,13 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Calculator, Info, MessageCircle, Phone } from "lucide-react";
-import {
-  CONTACT,
-  MAKING_CHARGES_NOTE,
-  telDisplay,
-  telHref,
-  whatsappHref,
-} from "@/lib/config";
+import { CONTACT, telDisplay, telHref, whatsappHref } from "@/lib/config";
 import { formatINR, formatRate, formatDateTime } from "@/lib/rates/format";
 import { estimate, type CalculatorInput } from "@/lib/rates/calculator";
 import type { RateLine, RateObservation, RatesSnapshot } from "@/lib/rates/types";
@@ -167,8 +161,6 @@ export default function GoldCalculator({ snapshot }: Props) {
         <dl className="space-y-2 text-sm">
           <Row label={t("calc.estimatedMetalValue")} value={money(result.metalValue)} strong />
         </dl>
-
-        <p className="text-sm leading-relaxed text-charcoal/80">{MAKING_CHARGES_NOTE}</p>
 
         {result.rateUsed ? (
           <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-charcoal/70">

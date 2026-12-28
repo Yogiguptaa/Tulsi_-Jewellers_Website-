@@ -13,9 +13,9 @@
  */
 
 import benchmarkFile from "../../../../content/rates/india-benchmark.json";
+import { RATE_DISCLAIMER } from "@/lib/config";
 import { fetchJsonWithRetry, usdToInr } from "../fx";
 import {
-  INDIA_MARKET_NOTE,
   INDIA_RATE_SOURCE,
   isPositiveNumber,
   referenceCheck,
@@ -91,7 +91,7 @@ export const indiaProvider: RateProvider = {
     "(×0.916, ×0.833, ×0.750, ×0.585) plus silver 999 per kg. Each value is checked against the " +
     "converted spot price before publication. Update content/rates/india-benchmark.json four times a day.",
   publication: "published",
-  customerNote: INDIA_MARKET_NOTE,
+  customerNote: RATE_DISCLAIMER,
   // Four readings a day is the freshness the showroom aims for; the UI uses
   // this to decide when to offer a refresh, never to claim a number is live.
   refreshMinutes: 360,

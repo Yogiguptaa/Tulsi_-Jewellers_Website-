@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { Calculator } from "lucide-react";
-import { CONTACT, RATE_DISCLAIMER, ROUTES, telDisplay, telHref, whatsappHref } from "@/lib/config";
+import { CONTACT, ROUTES, telDisplay, telHref, whatsappHref } from "@/lib/config";
 import type { RatesSnapshot } from "@/lib/rates/types";
+import type { RateHistory } from "@/lib/rates/history";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import PageHero from "@/components/ui/PageHero";
-import Notice from "@/components/ui/Notice";
 import RateBoard from "@/components/rates/RateBoard";
+import RateHistoryTable from "@/components/rates/RateHistoryTable";
 import GoldCalculator from "@/components/rates/GoldCalculator";
 
 /** /rates */
-export function RatesView({ snapshot }: { snapshot: RatesSnapshot }) {
+export function RatesView({ snapshot, history }: { snapshot: RatesSnapshot; history: RateHistory }) {
   const { t, lang } = useLanguage();
   const whatsapp = whatsappHref(
     lang === "hi"
@@ -39,6 +40,8 @@ export function RatesView({ snapshot }: { snapshot: RatesSnapshot }) {
 
       <section className="container-page space-y-8 py-12 sm:py-16">
         <RateBoard snapshot={snapshot} />
+
+        <RateHistoryTable history={history} />
 
         <div className="space-y-4">
           <h2 className="font-[family-name:var(--font-display)] text-2xl text-maroon">
@@ -85,10 +88,6 @@ export function RatesView({ snapshot }: { snapshot: RatesSnapshot }) {
             </a>
           </div>
         </section>
-
-        <Notice tone="info" title={t("rates.disclaimerTitle")}>
-          {RATE_DISCLAIMER}
-        </Notice>
       </section>
     </>
   );
@@ -120,10 +119,7 @@ export function CalculatorView({
 
       <section className="container-page space-y-6 py-12 sm:py-16">
         <GoldCalculator snapshot={snapshot} />
-        <Notice tone="info" title={t("rates.disclaimerTitle")}>
-          {RATE_DISCLAIMER}
-        </Notice>
-        {providerNote ? <p className="text-xs text-charcoal/70">{providerNote}</p> : null}
+        {providerNote ? <p className="text-sm text-charcoal/75">{providerNote}</p> : null}
       </section>
     </>
   );

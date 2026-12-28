@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getRatesSnapshot } from "@/lib/rates/service";
 import { resolveProvider } from "@/lib/rates/providers";
+import { RATE_DISCLAIMER } from "@/lib/config";
 import { buildMetadata, breadcrumbJsonLd, jsonLdGraph } from "@/lib/seo";
 import { CalculatorView } from "@/components/views/rates-views";
 import JsonLd from "@/components/seo/JsonLd";
@@ -20,13 +21,7 @@ export const metadata: Metadata = buildMetadata({
 function customerRateNote(): string | null {
   const resolution = resolveProvider();
   if (resolution.problem || resolution.active.kind !== "external") return null;
-
-  const freshness =
-    resolution.active.publication === "intraday"
-      ? "It is refreshed through the day, and the time of the latest update is shown with the rate."
-      : "It is refreshed once a day, and the date and time of the stored rate are always shown.";
-  const customerNote = resolution.active.customerNote ? ` ${resolution.active.customerNote}` : "";
-  return `International market prices, converted to rupees. ${freshness}${customerNote}`;
+  return resolution.active.customerNote ?? RATE_DISCLAIMER;
 }
 
 export default async function CalculatorPage() {

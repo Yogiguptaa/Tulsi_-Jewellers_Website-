@@ -7,12 +7,12 @@
  */
 
 import { cacheLife, cacheTag } from "next/cache";
-import { RATE_ROWS } from "@/lib/config";
+import { RATE_DISCLAIMER, RATE_ROWS } from "@/lib/config";
 import { publicSupabase } from "@/lib/supabase/public";
 import { localStoreAvailable, readLocalRows } from "./localStore";
 import { resolveProvider } from "./providers";
 import { marketFallbackProvider } from "./providers/marketFallback";
-import { SPOT_CONVERTED_NOTE } from "./providers/metalsDev";
+import { fetchFeedHistory, HISTORY_DAYS, type RateHistory, type RateHistoryPoint } from "./history";
 import { formatDateTime } from "./format";
 import type { MarketSession, RateLine, RateObservation, RateSource, RateStatusKind, RatesSnapshot } from "./types";
 
@@ -410,9 +410,7 @@ function assembleSnapshot(rows: MetalRateRow[]): RatesSnapshot {
       spotConverted,
       // A board made up only of today's shop entries is not a converted spot
       // board, so it carries no converted-spot wording at all.
-      customerNote: shopRateBoard
-        ? null
-        : (provider.customerNote ?? (spotConverted ? SPOT_CONVERTED_NOTE : null)),
+      customerNote: shopRateBoard ? null : (provider.customerNote ?? RATE_DISCLAIMER),
       isConfigured: true,
       asOf: newest,
       generatedAt: new Date().toISOString(),
@@ -436,6 +434,90 @@ export async function getRatesSnapshot(): Promise<RatesSnapshot> {
   cacheLife("minutes");
   cacheTag("rates");
   return readRatesSnapshotNow();
+}
+
+/** Daily closing (latest per day) history from stored rows, oldest first. */
+type HistoryRow = Pick<MetalRateRow, "metal" | "purity" | "unit" | "rate" | "observed_at">;
+
+function historyFromRows(rows: HistoryRow[]): RateHistoryPoint[] {
+  if (rows.length === 0) return [];
+
+  const chronological = [...rows].sort(
+    (a, b) => Date.parse(a.observed_at) - Date.parse(b.observed_at),
+  );
+  const byDate = new Map<string, Record<string, number>>();
+  for (const row of chronological) {
+    const rate = typeof row.rate === "number" ? row.rate : Number(row.rate);
+    if (!Number.isFinite(rate) || rate <= 0) continue;
+    const date = istDay(row.observed_at);
+    const bucket = byDate.get(date) ?? {};
+    bucket[`${row.metal}:${row.purity}:${row.unit}`] = rate;
+    byDate.set(date, bucket);
+  }
+
+  return Array.from(byDate.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, values]) => ({ date, values }));
+}
+
+async function storedHistoryRows(days: number): Promise<RateHistoryPoint[]> {
+  const since = new Date(Date.now() - days * 24 * 3_600_000).toISOString();
+  const supabase = publicSupabase();
+
+  if (!supabase) {
+    if (!localStoreAvailable()) return [];
+    const local = await readLocalRows(5000);
+    return historyFromRows(
+      local.filter((row) => Date.parse(row.observed_at) >= Date.parse(since)),
+    );
+  }
+
+  try {
+    const columns = "metal, purity, unit, rate, observed_at";
+    const filtered = await supabase
+      .from("metal_rates")
+      .select(columns)
+      .in("approval_status", ["auto", "approved"])
+      .gte("observed_at", since)
+      .order("observed_at", { ascending: true })
+      .limit(2000);
+
+    let data = filtered.data;
+    let error = filtered.error;
+    if (error && /approval_status|does not exist|schema cache/i.test(error.message)) {
+      const fallback = await supabase
+        .from("metal_rates")
+        .select(columns)
+        .gte("observed_at", since)
+        .order("observed_at", { ascending: true })
+        .limit(2000);
+      data = fallback.data;
+      error = fallback.error;
+    }
+    if (error) return [];
+    return historyFromRows((data ?? []) as unknown as HistoryRow[]);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Daily rate history for the last `days` days (default 7). Stored rows are used
+ * when a store has them; otherwise the live MetalCharts history feed (or the
+ * key-less daily fallback) supplies the days.
+ */
+export async function getRateHistory(days: number = HISTORY_DAYS): Promise<RateHistory> {
+  "use cache";
+  cacheLife("days");
+  cacheTag("rates");
+
+  const stored = await storedHistoryRows(days);
+  if (stored.length > 0) {
+    return { available: true, rows: stored.slice(-days), days };
+  }
+
+  const live = await fetchFeedHistory(days);
+  return { available: live.length > 0, rows: live, days };
 }
 
 export type PublicPricingRule = {

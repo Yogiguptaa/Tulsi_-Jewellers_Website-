@@ -33,6 +33,7 @@
  * excluded, and is never described as the IBJA benchmark or as "Live".
  */
 
+import { RATE_DISCLAIMER } from "@/lib/config";
 import { inrPerGram, type ProviderFetchResult, type RateMapper, type RawRate } from "../mappers/types";
 import { fetchJsonWithRetry, usdToInr } from "../fx";
 import type { RateProvider } from "../providers";
@@ -40,10 +41,8 @@ import type { RateProvider } from "../providers";
 export const SPOT_GOLD_ENDPOINT = "https://api.gold-api.com/price/XAU";
 export const SPOT_SILVER_ENDPOINT = "https://api.gold-api.com/price/XAG";
 
-/** Wording shown beside converted spot values, as required by the brief. */
-export const SPOT_NOTE =
-  "International market price converted to INR. Indian market rates can differ due to duty, " +
-  "taxes and local premiums. Please confirm today's rate at the store.";
+/** The only customer note printed beside the rates. */
+export const SPOT_NOTE = RATE_DISCLAIMER;
 
 const PURE_FINENESS = 999;
 const GOLD_PURITIES: ReadonlyArray<{ fineness: number; purity: string }> = [

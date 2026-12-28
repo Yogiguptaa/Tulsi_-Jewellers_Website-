@@ -29,6 +29,7 @@
  * logged server-side and never printed to a customer.
  */
 
+import { RATE_DISCLAIMER } from "@/lib/config";
 import type { RateProvider } from "../providers";
 import { metalChartsProvider } from "./metalCharts";
 import { spotProvider } from "./spot";
@@ -49,11 +50,8 @@ export const AUTO_CHAIN_NOTE =
   "reference; these are indicative market rates, and Indian market rates can differ due to duty, " +
   "taxes and local premiums.";
 
-/** Printed to customers when the chain answers; names no feed that did not answer. */
-export const AUTO_CHAIN_CUSTOMER_NOTE =
-  "Source: international spot price converted to INR using a daily USD→INR reference rate. " +
-  "Indian market rates can differ due to duty, taxes and local premiums. Please confirm today's " +
-  "rate at the store.";
+/** The only customer note printed beside the rates. */
+export const AUTO_CHAIN_CUSTOMER_NOTE = RATE_DISCLAIMER;
 
 export const autoProvider: RateProvider = {
   kind: "external",

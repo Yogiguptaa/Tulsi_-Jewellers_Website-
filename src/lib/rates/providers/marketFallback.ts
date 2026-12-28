@@ -23,6 +23,7 @@
  * overrides a successful read.
  */
 
+import { RATE_DISCLAIMER } from "@/lib/config";
 import { inrPerGram, type ProviderFetchResult, type RateMapper, type RawRate } from "../mappers/types";
 import { fetchJsonWithRetry, usdToInr } from "../fx";
 import type { RateProvider } from "../providers";
@@ -37,9 +38,7 @@ const HEADERS = {
     "Mozilla/5.0 (compatible; TulsiJewellersRateJob/1.0; +https://tulsijewellerswebsite.vercel.app)",
 };
 
-export const MARKET_FALLBACK_NOTE =
-  "International market price converted to INR (COMEX gold and silver futures). Indian market " +
-  "rates can differ due to duty, taxes and local premiums. Please confirm today's rate at the store.";
+export const MARKET_FALLBACK_NOTE = RATE_DISCLAIMER;
 
 const PURE_FINENESS = 999;
 const GOLD_PURITIES: ReadonlyArray<{ fineness: number; purity: string }> = [

@@ -21,7 +21,7 @@ test.describe("/rates", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Gold & Silver Rates" })).toBeVisible();
     await expect(page.getByText("Latest available rate")).toBeVisible();
 
-    const table = page.getByRole("table");
+    const table = page.locator("table").first();
     await expect(table).toBeVisible();
     for (const row of ROWS) {
       const tableRow = table.locator("tbody tr").filter({ hasText: row.label });
@@ -41,11 +41,9 @@ test.describe("/rates", () => {
       "https://metalcharts.org",
     );
 
-    // The customer note describes a converted spot price and names no feed.
+    // The only customer note is the short fixed-rate disclaimer.
     await expect(
-      page.getByText(
-        /Source: international spot price converted to INR using a daily USD→INR reference rate\./,
-      ),
+      page.getByText("These rates are not fixed. Please verify at the store.").first(),
     ).toBeVisible();
 
     const text = await page.locator("body").innerText();

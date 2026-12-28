@@ -34,6 +34,7 @@
  *    "Latest available rate".
  */
 
+import { RATE_DISCLAIMER } from "@/lib/config";
 import { fetchJsonOrThrow } from "@/lib/http";
 import { inrPerGram, type ProviderConfig, type ProviderFetchResult, type RateMapper, type RawRate } from "../mappers/types";
 import type { RateProvider } from "../providers";
@@ -41,13 +42,8 @@ import type { RateProvider } from "../providers";
 export const METALS_DEV_HOST = "api.metals.dev";
 export const METALS_DEV_ENDPOINT = "https://api.metals.dev/v1/latest";
 
-/**
- * The exact sentence printed next to every converted spot value. Required
- * wording — do not shorten it in the UI.
- */
-export const SPOT_CONVERTED_NOTE =
-  "Source: metals.dev international spot price converted to INR. Indian market rates can differ " +
-  "due to duty, taxes and local premiums. Please confirm today's rate at the store.";
+/** The only customer note printed beside the rates. */
+export const SPOT_CONVERTED_NOTE = RATE_DISCLAIMER;
 
 /** Fineness → label. Only these five gold purities are derived from spot. */
 const GOLD_PURITIES: ReadonlyArray<{ fineness: number; purity: string }> = [

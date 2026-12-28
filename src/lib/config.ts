@@ -386,10 +386,8 @@ export const RATE_ROWS: RateRow[] = [
   { id: "silver-999", metal: "silver", purityLabel: "Silver 999", fineness: "999", unit: "INR_PER_KG" },
 ];
 
-/** Mandatory rates-page disclaimer (exact wording). */
-export const RATE_DISCLAIMER =
-  "Rates shown are indicative. Final price depends on the product, making charges and applicable " +
-  "taxes, confirmed at Tulsi Jewellers.";
+/** The one customer note printed beside the rates (exact wording). */
+export const RATE_DISCLAIMER = "These rates are not fixed. Please verify at the store.";
 
 /**
  * What a rate does NOT include, printed wherever the old GST badge used to sit.

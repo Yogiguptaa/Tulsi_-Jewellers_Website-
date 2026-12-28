@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import {
   CONTACT,
-  MAKING_CHARGES_NOTE,
   RATE_ATTRIBUTION,
   RATE_DISCLAIMER,
   telDisplay,
@@ -78,7 +77,7 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
         ...shareLines,
         `Source: ${snapshot.providerLabel}`,
         `As on ${formatDateTime(snapshot.asOf, lang)}`,
-        snapshot.customerNote ?? "Indicative bullion rate; confirm today's rate at the store.",
+        snapshot.customerNote ?? RATE_DISCLAIMER,
       ].join("\n")
     : null;
 
@@ -291,9 +290,6 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
                   {row.source && row.observedAt !== "—" ? ` — ${row.observedAt}` : ""}
                 </dd>
               </div>
-              <div className="col-span-2 text-[11px] leading-relaxed text-charcoal/70">
-                {MAKING_CHARGES_NOTE}
-              </div>
             </dl>
           </li>
         ))}
@@ -366,12 +362,6 @@ export default function RateBoard({ snapshot }: { snapshot: RatesSnapshot }) {
           </tbody>
         </table>
       </div>
-
-      <p className="text-xs leading-relaxed text-charcoal/75">{MAKING_CHARGES_NOTE}</p>
-
-      <Notice tone="info" title={t("rates.disclaimerTitle")}>
-        <p>{RATE_DISCLAIMER}</p>
-      </Notice>
 
       {/* Attribution required when MetalCharts values are shown. */}
       {showsMetalCharts ? (

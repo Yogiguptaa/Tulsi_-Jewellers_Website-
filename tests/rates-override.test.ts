@@ -147,6 +147,6 @@ describe("converted-spot note on an all-shop board", () => {
 
     const snapshot = await readRatesSnapshotNow();
     expect(snapshot.spotConverted).toBe(true);
-    expect(snapshot.customerNote).toContain("Indian market rates can differ");
+    expect(snapshot.customerNote).toBe("These rates are not fixed. Please verify at the store.");
   });
 });

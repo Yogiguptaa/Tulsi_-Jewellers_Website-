@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getRatesSnapshot } from "@/lib/rates/service";
+import { getRateHistory, getRatesSnapshot } from "@/lib/rates/service";
 import { RATE_DISCLAIMER } from "@/lib/config";
 import { breadcrumbJsonLd, buildMetadata, jsonLdGraph } from "@/lib/seo";
 import { RatesView } from "@/components/views/rates-views";
@@ -22,7 +22,7 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default async function RatesPage() {
-  const snapshot = await getRatesSnapshot();
+  const [snapshot, history] = await Promise.all([getRatesSnapshot(), getRateHistory(7)]);
 
   return (
     <>
@@ -39,7 +39,7 @@ export default async function RatesPage() {
           },
         ])}
       />
-      <RatesView snapshot={snapshot} />
+      <RatesView snapshot={snapshot} history={history} />
     </>
   );
 }
