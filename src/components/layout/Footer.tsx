@@ -157,6 +157,7 @@ export default function Footer({ year }: { year: number }) {
               { href: ROUTES.collections, label: t("nav.collections") },
               { href: ROUTES.designs, label: t("nav.designs") },
               { href: ROUTES.rates, label: t("nav.rates") },
+              { href: ROUTES.gallery, label: t("nav.gallery") },
               { href: ROUTES.scheme, label: t("nav.scheme") },
               { href: ROUTES.gems, label: t("nav.gems") },
               { href: ROUTES.visit, label: t("nav.visit") },

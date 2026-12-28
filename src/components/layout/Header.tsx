@@ -345,6 +345,12 @@ export default function Header() {
                 </Link>
               ))}
             </div>
+            <Link
+              href={ROUTES.gallery}
+              className={`border-b border-gold/20 py-3 text-lg ${isActive(ROUTES.gallery) ? "text-maroon" : "text-charcoal"}`}
+            >
+              {t("nav.gallery")}
+            </Link>
             {NAV.slice(1).map((item) => (
               <Link
                 key={item.href}

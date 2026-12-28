@@ -72,6 +72,33 @@ export const hi: Dictionary = {
   "nav.about": "हमारे बारे में",
   "nav.faq": "अक्सर पूछे जाने वाले प्रश्न",
   "nav.wishlist": "विशलिस्ट",
+  "nav.gallery": "गैलरी",
+
+  /* Gallery */
+  "gallery.kicker": "हमारी Google प्रोफ़ाइल से",
+  "gallery.title": "फ़ोटो और वीडियो गैलरी",
+  "gallery.subtitle":
+    "तुलसी ज्वेलर्स की फ़ोटो और वीडियो, गहनों के प्रकार से अलग। नई वस्तुएँ पहले दिखती हैं।",
+  "gallery.filterCategory": "श्रेणी",
+  "gallery.filterMedia": "मीडिया प्रकार",
+  "gallery.allCategories": "सभी",
+  "gallery.allMedia": "सभी मीडिया",
+  "gallery.photosOnly": "सिर्फ़ फ़ोटो",
+  "gallery.videosOnly": "सिर्फ़ वीडियो",
+  "gallery.photo": "फ़ोटो",
+  "gallery.video": "वीडियो",
+  "gallery.updated": "{date} को जोड़ा गया",
+  "gallery.emptyTitle": "फ़ोटो और वीडियो जल्द आ रहे हैं",
+  "gallery.emptyBody":
+    "हमारी Google बिज़नेस प्रोफ़ाइल की नई फ़ोटो और वीडियो यहाँ श्रेणी के हिसाब से दिखेंगी।",
+  "gallery.emptyFilter": "इस फ़िल्टर से कुछ नहीं मिला। दूसरी श्रेणी या मीडिया प्रकार चुनें।",
+  "gallery.category.rings": "अंगूठियाँ",
+  "gallery.category.necklaces": "हार",
+  "gallery.category.earrings": "बालियाँ और झुमके",
+  "gallery.category.bangles": "चूड़ियाँ",
+  "gallery.category.bracelets": "ब्रेसलेट",
+  "gallery.category.mangalsutras": "मंगलसूत्र",
+  "gallery.category.other": "अन्य",
 
   /* Header */
   "header.searchPlaceholder": "सोना, चांदी, रत्न खोजें…",

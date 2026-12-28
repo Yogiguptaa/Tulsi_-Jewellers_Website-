@@ -240,6 +240,30 @@ export type RateJobLogsRow = {
   created_at: string;
 };
 
+export type GbpMediaCategory =
+  | "Rings"
+  | "Necklaces"
+  | "Earrings"
+  | "Bangles"
+  | "Bracelets"
+  | "Mangalsutras"
+  | "Other";
+export type GbpMediaFormat = "PHOTO" | "VIDEO";
+
+export type GbpMediaRow = {
+  id: string;
+  gbp_name: string;
+  gbp_create_time: string;
+  media_format: GbpMediaFormat;
+  category: GbpMediaCategory;
+  title: string;
+  permanent_url: string;
+  thumbnail_url: string | null;
+  storage_path: string;
+  created_at: string;
+  updated_at: string;
+};
+
 /* -------------------------------------------------------------------------- */
 /* Insert / Update variants (generated columns become optional)                */
 /* -------------------------------------------------------------------------- */
@@ -305,6 +329,12 @@ export type SiteSettingsUpdate = Partial<SiteSettingsInsert>;
 
 export type RateJobLogsInsert = Optional<RateJobLogsRow, "id" | "message" | "rows_affected" | "duration_ms" | "created_at">;
 export type RateJobLogsUpdate = Partial<RateJobLogsInsert>;
+
+export type GbpMediaInsert = Optional<
+  GbpMediaRow,
+  "id" | "thumbnail_url" | "created_at" | "updated_at"
+>;
+export type GbpMediaUpdate = Partial<GbpMediaInsert>;
 
 /* -------------------------------------------------------------------------- */
 /* Relationships (mirrors the FKs in schema.sql)                               */
@@ -406,6 +436,12 @@ export type Database = {
         Row: RateApiUsageRow;
         Insert: RateApiUsageInsert;
         Update: RateApiUsageUpdate;
+        Relationships: [];
+      };
+      gbp_media: {
+        Row: GbpMediaRow;
+        Insert: GbpMediaInsert;
+        Update: GbpMediaUpdate;
         Relationships: [];
       };
     };

@@ -317,6 +317,29 @@ create table if not exists public.rate_job_logs (
 );
 
 -- ----------------------------------------------------------------------------
+-- TABLE: gbp_media  (photos/videos synced from Google Business Profile;
+--         public-read gallery, service-role writes from /api/sync-gbp-media)
+-- ----------------------------------------------------------------------------
+create table if not exists public.gbp_media (
+  id              uuid primary key default gen_random_uuid(),
+  gbp_name        text not null unique,
+  gbp_create_time timestamptz not null,
+  media_format    text not null check (media_format in ('PHOTO', 'VIDEO')),
+  category        text not null check (
+                    category in (
+                      'Rings', 'Necklaces', 'Earrings', 'Bangles',
+                      'Bracelets', 'Mangalsutras', 'Other'
+                    )
+                  ),
+  title           text not null,
+  permanent_url   text not null,
+  thumbnail_url   text,
+  storage_path    text not null,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+
+-- ----------------------------------------------------------------------------
 -- updated_at triggers
 -- ----------------------------------------------------------------------------
 do $$
@@ -325,7 +348,7 @@ declare
 begin
   foreach t in array array[
     'categories', 'products', 'pricing_rules', 'enquiries', 'scheme_enquiries',
-    'announcements', 'faqs', 'reviews', 'site_settings'
+    'announcements', 'faqs', 'reviews', 'site_settings', 'gbp_media'
   ] loop
     execute format('drop trigger if exists set_updated_at on public.%I', t);
     execute format(
@@ -353,6 +376,8 @@ create index if not exists announcements_live_idx   on public.announcements (is_
 create index if not exists faqs_active_sort_idx     on public.faqs (is_active, sort_order);
 create index if not exists reviews_status_idx       on public.reviews (status, created_at desc);
 create index if not exists rate_job_logs_created    on public.rate_job_logs (created_at desc);
+create index if not exists gbp_media_create_time_idx on public.gbp_media (gbp_create_time desc);
+create index if not exists gbp_media_category_idx    on public.gbp_media (category, gbp_create_time desc);
 
 -- ----------------------------------------------------------------------------
 -- Storage: public bucket for product images (Stage 8 admin upload)
@@ -392,6 +417,7 @@ alter table public.faqs            enable row level security;
 alter table public.reviews         enable row level security;
 alter table public.site_settings   enable row level security;
 alter table public.rate_job_logs   enable row level security;
+alter table public.gbp_media        enable row level security;
 
 -- --- admin_users: self-read + admin-read; writes via service role only ------
 drop policy if exists "admin_users self or admin select" on public.admin_users;
@@ -567,6 +593,19 @@ create policy "rate_job_logs admin select"
   on public.rate_job_logs for select
   to authenticated
   using (public.is_admin());
+
+-- --- gbp_media: public read for the gallery; admin manages -----------------
+drop policy if exists "gbp_media public select" on public.gbp_media;
+create policy "gbp_media public select"
+  on public.gbp_media for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "gbp_media admin all" on public.gbp_media;
+create policy "gbp_media admin all"
+  on public.gbp_media for all
+  to authenticated
+  using (public.is_admin()) with check (public.is_admin());
 
 -- --- storage: public bucket read, admin-only write -------------------------
 drop policy if exists "product-images public read" on storage.objects;

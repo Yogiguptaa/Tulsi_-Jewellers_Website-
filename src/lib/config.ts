@@ -423,6 +423,7 @@ export const ROUTES = {
   collections: "/collections",
   designs: "/designs",
   rates: "/rates",
+  gallery: "/gallery",
   scheme: "/gold-saving-scheme",
   gems: "/gems",
   visit: "/visit-us",

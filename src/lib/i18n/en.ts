@@ -75,6 +75,33 @@ export const en = {
   "nav.about": "About Us",
   "nav.faq": "FAQ",
   "nav.wishlist": "Wishlist",
+  "nav.gallery": "Gallery",
+
+  /* Gallery */
+  "gallery.kicker": "From our Google profile",
+  "gallery.title": "Photo & Video Gallery",
+  "gallery.subtitle":
+    "Photos and videos from Tulsi Jewellers, grouped by jewellery type. The newest items come first.",
+  "gallery.filterCategory": "Category",
+  "gallery.filterMedia": "Media type",
+  "gallery.allCategories": "All",
+  "gallery.allMedia": "All Media",
+  "gallery.photosOnly": "Photos Only",
+  "gallery.videosOnly": "Videos Only",
+  "gallery.photo": "Photo",
+  "gallery.video": "Video",
+  "gallery.updated": "Added {date}",
+  "gallery.emptyTitle": "Photos and videos are on the way",
+  "gallery.emptyBody":
+    "New photos and videos from our Google Business Profile will appear here, grouped by category.",
+  "gallery.emptyFilter": "Nothing matches this filter yet. Choose another category or media type.",
+  "gallery.category.rings": "Rings",
+  "gallery.category.necklaces": "Necklaces",
+  "gallery.category.earrings": "Earrings",
+  "gallery.category.bangles": "Bangles",
+  "gallery.category.bracelets": "Bracelets",
+  "gallery.category.mangalsutras": "Mangalsutras",
+  "gallery.category.other": "Other",
 
   /* Header */
   "header.searchPlaceholder": "Search gold, silver, gems…",

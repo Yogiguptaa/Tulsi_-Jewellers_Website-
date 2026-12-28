@@ -28,6 +28,7 @@ export async function GET() {
   const pages: SearchEntry[] = [
     { href: ROUTES.rates, label: "Gold & silver rates", labelHi: "सोना और चांदी भाव" },
     { href: "/rates/calculator", label: "Metal value calculator", labelHi: "धातु मूल्य कैलकुलेटर" },
+    { href: ROUTES.gallery, label: "Photo & video gallery", labelHi: "फ़ोटो और वीडियो गैलरी" },
     { href: ROUTES.collections, label: "All collections", labelHi: "सभी संग्रह" },
     { href: ROUTES.gems, label: "Gems / ratna", labelHi: "रत्न" },
     { href: ROUTES.scheme, label: "Gold saving scheme", labelHi: "गोल्ड सेविंग स्कीम" },

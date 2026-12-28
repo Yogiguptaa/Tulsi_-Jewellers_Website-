@@ -1,9 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    {
+  "schedules": {
+    "fetch-rates": {
+      "schedule": "0 4 * * *",
       "path": "/api/cron/fetch-rates",
-      "schedule": "0 4 * * *"
+      "requestMethod": "GET"
+    },
+    "sync-gbp-media": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/sync-gbp-media",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
