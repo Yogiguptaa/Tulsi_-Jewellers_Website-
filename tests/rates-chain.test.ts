@@ -277,6 +277,56 @@ describe("automatic feed chain", () => {
     expect(calls.some((url) => url.includes("frankfurter"))).toBe(true);
   });
 
+  it("uses an INR quote as-is and does not call the FX reference", async () => {
+    process.env.METALCHARTS_API_KEY = "test-metalcharts-key";
+    const goldPrice = 11_300_000;
+    const silverPrice = 130_000;
+    const calls = stub([
+      [
+        "metalcharts.org",
+        () =>
+          json({
+            success: true,
+            data: {
+              XAU: {
+                symbol: "XAU",
+                price: goldPrice,
+                currency: "INR",
+                unit: "toz",
+                timestamp: "2026-12-27T08:47:21.399Z",
+                stale: false,
+              },
+              XAG: {
+                symbol: "XAG",
+                price: silverPrice,
+                currency: "INR",
+                unit: "toz",
+                timestamp: "2026-12-27T08:47:21.200Z",
+                stale: false,
+              },
+            },
+          }),
+      ],
+    ]);
+
+    const result = await metalChartsProvider.fetchLatest();
+    const gold999 = result.rates.find((rate) => rate.metal === "gold" && rate.purity === "999");
+    const silver = result.rates.find((rate) => rate.metal === "silver" && rate.purity === "999");
+
+    expect(result.currency).toBe("INR");
+    expect(result.rates).toHaveLength(6);
+    expect(gold999?.rate).toBeCloseTo(
+      Math.round((goldPrice / 31.1034768) * 10 * 100) / 100,
+      2,
+    );
+    expect(silver?.rate).toBeCloseTo(
+      Math.round((silverPrice / 31.1034768) * 1000 * 100) / 100,
+      2,
+    );
+    expect(result.notes.join(" ")).toContain("Already quoted in INR");
+    expect(calls.some((url) => url.includes("frankfurter"))).toBe(false);
+  });
+
   it("sends the MetalCharts key as a Bearer header on the server", async () => {
     process.env.METALCHARTS_API_KEY = "test-metalcharts-key";
     let authorization = "";

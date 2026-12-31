@@ -13,11 +13,12 @@
  *                "timestamp": "2026-12-27T08:47:21.200Z", "stale": false }
  *     }
  *   }
- * Prices are USD per troy ounce. The response is checked for USD and troy
- * ounces before any conversion, so a quote in another currency or unit is
- * refused instead of being printed as a wrong rupee rate. We convert with a documented daily USD→INR
- * reference rate (Frankfurter, no key) or the owner's RATE_USD_INR override:
+ * Each quote must be in USD (or already in INR) and in a supported mass unit.
+ * Anything else is refused rather than guessed, so a wrong rupee rate is never
+ * printed. USD is converted with the multi-source USD→INR reference rate (or the
+ * owner's RATE_USD_INR override):
  *   INR per gram = USD/toz × USD→INR ÷ 31.1034768
+ * (converted through inrPerGram, which handles toz, g, kg and 10g).
  *
  * Then the Indian purities are derived arithmetically, exactly like the other
  * spot feed:
@@ -33,7 +34,7 @@
  */
 
 import { RATE_DISCLAIMER } from "@/lib/config";
-import { inrPerGram, type ProviderFetchResult, type RateMapper, type RawRate } from "../mappers/types";
+import { inrPerGram, type ProviderFetchResult, type RateMapper, type RawRate, type ReturnedUnit } from "../mappers/types";
 import { fetchJsonWithRetry, usdToInr } from "../fx";
 import type { RateProvider } from "../providers";
 
@@ -60,11 +61,18 @@ function readKey(): string {
   );
 }
 
-const TROY_OUNCE_UNITS = new Set(["toz", "oz", "troy_ounce", "troy ounce"]);
+function normalizeUnit(raw: string): ReturnedUnit | null {
+  const value = raw.trim().toLowerCase();
+  if (value === "toz" || value === "oz" || value === "troy_ounce" || value === "troy ounce") return "toz";
+  if (value === "g" || value === "gram" || value === "grams") return "g";
+  if (value === "kg" || value === "kilogram" || value === "kgs") return "kg";
+  if (value === "10g") return "10g";
+  return null;
+}
 
-type MetalQuote = { usd: number; at: string | null };
+type MetalQuote = { symbol: string; price: number; currency: "USD" | "INR"; unit: ReturnedUnit; at: string | null };
 
-/** Read one MetalCharts entry and refuse a wrong currency, unit or stale value. */
+/** Read one MetalCharts entry and refuse an unusable, stale or unsupported value. */
 function readQuote(data: Record<string, unknown>, symbol: string, metal: string): MetalQuote | null {
   const entry = data[symbol];
   if (entry === undefined || entry === null) return null;
@@ -72,22 +80,27 @@ function readQuote(data: Record<string, unknown>, symbol: string, metal: string)
   const price = readNumber(quote, "price");
   if (price === null || !(price > 0)) return null;
 
-  const currency = typeof quote.currency === "string" ? quote.currency.trim().toUpperCase() : "";
-  if (currency !== "USD") {
+  const currency =
+    typeof quote.currency === "string" && quote.currency.trim() !== ""
+      ? quote.currency.trim().toUpperCase()
+      : "USD";
+  if (currency !== "USD" && currency !== "INR") {
     throw new Error(
-      `MetalCharts quoted ${metal} in ${currency || "an unstated currency"}, not USD, so nothing was stored.`,
+      `MetalCharts quoted ${metal} in ${currency}, not USD or INR, so nothing was stored.`,
     );
   }
-  const unit = typeof quote.unit === "string" ? quote.unit.trim().toLowerCase() : "";
-  if (!TROY_OUNCE_UNITS.has(unit)) {
+
+  const unitRaw = typeof quote.unit === "string" ? quote.unit : "";
+  const unit = normalizeUnit(unitRaw);
+  if (unit === null) {
     throw new Error(
-      `MetalCharts quoted ${metal} per ${unit || "an unstated unit"}, not per troy ounce, so nothing was stored.`,
+      `MetalCharts quoted ${metal} per ${unitRaw || "an unstated unit"}, not per a supported unit, so nothing was stored.`,
     );
   }
   if (quote.stale === true) return null;
 
   const at = typeof quote.timestamp === "string" ? quote.timestamp : null;
-  return { usd: price, at };
+  return { symbol, price, currency, unit, at };
 }
 
 function endpoint(): string {
@@ -121,10 +134,17 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-function mapPayload(
+function formatQuote(quote: MetalQuote | null): string | null {
+  if (!quote) return null;
+  return quote.currency === "USD"
+    ? `${quote.symbol} $${quote.price}/${quote.unit}`
+    : `${quote.symbol} ₹${quote.price}/${quote.unit}`;
+}
+
+async function mapPayload(
   payload: unknown,
-  fx: { rate: number; source: string },
-): ProviderFetchResult {
+  resolveFx: () => Promise<{ rate: number; source: string }>,
+): Promise<ProviderFetchResult> {
   const body = asRecord(payload, "The provider response was not a JSON object.");
   if (body.success === false) {
     throw new Error("MetalCharts refused the request; nothing was stored.");
@@ -135,7 +155,7 @@ function mapPayload(
   const silver = readQuote(data, "XAG", "silver");
   if (!gold && !silver) {
     throw new Error(
-      "The provider response contained neither a usable gold nor a usable silver value (missing, stale or not USD per troy ounce).",
+      "The provider response contained neither a usable gold nor a usable silver value (missing, stale or in an unsupported currency/unit).",
     );
   }
 
@@ -147,25 +167,34 @@ function mapPayload(
       "The provider did not send a usable timestamp, so the observation time is unknown and nothing was stored.",
     );
   }
-  // The older of the two, so the card never claims to be fresher than its oldest value.
   const observedAt = times.sort()[0];
 
+  // Only a USD quote needs an FX conversion; an INR quote is already the target.
+  const needsFx = [gold, silver].some((quote) => quote !== null && quote.currency === "USD");
+  const fx = needsFx ? await resolveFx() : null;
+
+  const summary = [formatQuote(gold), formatQuote(silver)].filter(Boolean).join(", ");
+  const notes: string[] = needsFx
+    ? [
+        `MetalCharts spot: ${summary}. Converted using ${fx!.source} (USD→INR ${fx!.rate}). ` +
+          "Converted spot price — not the IBJA benchmark.",
+      ]
+    : [
+        `MetalCharts spot: ${summary}. Already quoted in INR. Converted spot price — not the IBJA benchmark.`,
+      ];
+
+  function convertQuote(quote: MetalQuote): number {
+    const inrPerUnit =
+      quote.currency === "INR" ? quote.price : quote.price * fx!.rate;
+    const perGram = inrPerGram(inrPerUnit, quote.unit);
+    if (perGram === null) throw new Error("The provider's unit could not be converted.");
+    return perGram;
+  }
+
   const rates: RawRate[] = [];
-  const usdSummary = [
-    gold ? `XAU $${gold.usd}/toz` : null,
-    silver ? `XAG $${silver.usd}/toz` : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  const notes = [
-    `MetalCharts spot: ${usdSummary}. Converted using ${fx.source} (USD→INR ${fx.rate}). ` +
-      "Converted spot price — not the IBJA benchmark.",
-  ];
 
   if (gold) {
-    const goldUsd = gold.usd;
-    const perGram = inrPerGram(goldUsd * fx.rate, "toz");
-    if (perGram === null) throw new Error("The provider's unit could not be converted.");
+    const perGram = convertQuote(gold);
     for (const { fineness, purity } of GOLD_PURITIES) {
       rates.push({
         metal: "gold",
@@ -180,9 +209,7 @@ function mapPayload(
   }
 
   if (silver) {
-    const silverUsd = silver.usd;
-    const perGram = inrPerGram(silverUsd * fx.rate, "toz");
-    if (perGram === null) throw new Error("The provider's unit could not be converted.");
+    const perGram = convertQuote(silver);
     rates.push({
       metal: "silver",
       purity: "999",
@@ -220,8 +247,7 @@ export const metalChartsProvider: RateProvider = {
     if (!key) throw new Error("METALCHARTS_API_KEY is not set, so the automatic feed cannot run.");
 
     const payload = await fetchJsonWithRetry(endpoint(), { Authorization: `Bearer ${key}` });
-    const fx = await usdToInr();
-    return mapPayload(payload, fx);
+    return mapPayload(payload, usdToInr);
   },
 };
 
@@ -240,8 +266,8 @@ export const metalChartsMapper: RateMapper = {
     { metal: "silver", purity: "999", field: "XAG.price" },
   ],
   assumptions: [
-    "Spot prices are USD per troy ounce; the response must say USD and toz.",
-    "INR conversion uses the daily Frankfurter reference rate unless RATE_USD_INR is set.",
+    "Spot prices must be USD (or INR) in a supported mass unit; USD is converted with the daily reference rate.",
+    "INR conversion uses the daily reference rate unless RATE_USD_INR is set.",
   ],
   request: (config) => ({
     url: endpoint(),
